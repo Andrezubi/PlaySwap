@@ -28,11 +28,11 @@ only after checking the evidence listed below.
 ## First graded milestone
 
 - [x] Record the Android build and existing test results as the baseline (Windows rerun in the status log).
-- [ ] Start the backend and load reproducible development data for two users.
-- [ ] Sign in as User A and open the correct game from the catalog or search.
-- [ ] Submit a temporary exchange with copies from both participants.
-- [ ] Sign in as User B and accept the proposal.
-- [ ] Restart the app and verify that both users can still see the exchange.
+- [X] Start the backend and load reproducible development data for two users.
+- [x] Sign in as User A and open the correct game from the catalog or search.
+- [x] Submit a temporary exchange with copies from both participants.
+- [x] Sign in as User B and accept the proposal.
+- [x] Restart the app and verify that both users can still see the exchange.
 - [x] Verify that a failed submission shows an error and does not open confirmation (instrumented Compose test with a repository double).
 - [x] Run unit tests and Android UI tests. Record commands, results, and blockers in the status log.
 
