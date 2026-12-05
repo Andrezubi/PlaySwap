@@ -77,8 +77,16 @@ app.MapPost("/auth/login", async (LoginRequest request, SwapDb db, IPasswordHash
 static uint Actor(ClaimsPrincipal user) => uint.TryParse(user.FindFirstValue("sub"), out var id) && id > 0
     ? id : throw new RuleException(401, "Invalid identity.");
 var api = app.MapGroup("").RequireAuthorization();
-api.MapGet("/copies", (IExchangeService service, ClaimsPrincipal user, string? scope, string? q, int? page, int? pageSize) =>
-    service.Copies(Actor(user), scope ?? "others", q, page ?? 1, pageSize ?? 20));
+api.MapGet("/auth/me", async (ClaimsPrincipal principal, SwapDb db) => {
+    var actor = Actor(principal);
+    var me = await db.Set<User>().Where(u => u.Id == actor && u.IsActive)
+        .Select(u => new { Name = u.Name + " " + u.Lastname }).SingleOrDefaultAsync();
+    return me == null ? Results.Unauthorized() : Results.Ok(me);
+});
+api.MapGet("/copies/{id:long}/comparison", (uint id, ClaimsPrincipal user, IExchangeService service) =>
+    service.Comparison(Actor(user), id));
+api.MapGet("/copies", (IExchangeService service, ClaimsPrincipal user, string? scope, string? q, string? console, int? page, int? pageSize) =>
+    service.Copies(Actor(user), scope ?? "others", q, page ?? 1, pageSize ?? 20, console));
 api.MapGet("/copies/{id:long}", (uint id, IExchangeService service) => service.Copy(id));
 api.MapPost("/exchanges", async (Proposal request, ClaimsPrincipal user, IExchangeService service) =>
     Results.Json(await service.Propose(Actor(user), request), statusCode: 201)).Produces<CreatedExchange>(201);
@@ -89,3 +97,5 @@ api.MapPost("/exchanges/{id:long}/accept", async (uint id, IExchangeService serv
     return Results.NoContent();
 });
 await app.RunAsync();
+
+public partial class Program { }

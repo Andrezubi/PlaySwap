@@ -45,28 +45,32 @@ fun MatchDetailScreen(
         topBar = {
             Box(modifier = Modifier.statusBarsPadding()) {
                 TopAppBar(
-                    title = { Text(stringResource(Res.string.detail), color = Color.White, fontWeight = FontWeight.Bold) },
+                    title = { Text(stringResource(Res.string.detail), color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            BackIcon(modifier = Modifier.size(20.dp), color = Color.White)
+                            BackIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
                         }
                     },
                     actions = {
                         IconButton(onClick = {}) {
-                            MoreVertIcon(modifier = Modifier.size(20.dp), color = Color.White)
+                            MoreVertIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0B0B0F))
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
                 )
             }
         },
-        containerColor = Color(0xFF0B0B0F)
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding).navigationBarsPadding().padding(20.dp)) {
             LoadStatus(state) { vm.loadForm(gameId.toLong()) }
             state.target?.let { target ->
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                    Text(target.ownerName, Modifier.padding(16.dp), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PersonIcon(Modifier.size(40.dp), MaterialTheme.colorScheme.secondary)
+                        Text(target.ownerName, Modifier.weight(1f).padding(start = 12.dp), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("${state.comparison?.compatibility ?: 0}%", color = MaterialTheme.colorScheme.secondary)
+                    }
                 }
                 Spacer(Modifier.height(24.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -81,10 +85,26 @@ fun MatchDetailScreen(
                         Text(target.title)
                     }
                 }
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    listOf(stringResource(Res.string.wishlist_self) to state.comparison?.ownWishlist.orEmpty(),
+                        stringResource(Res.string.wishlist_peer, target.ownerName) to state.comparison?.theirWishlist.orEmpty())
+                        .forEach { (label, titles) ->
+                            Column(Modifier.weight(1f)) {
+                                Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                                    Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        titles.firstOrNull()?.let { Cover(it); Spacer(Modifier.width(8.dp)) }
+                                        Text(titles.firstOrNull() ?: stringResource(Res.string.empty_wishlist), fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                }
             }
             Spacer(modifier = Modifier.weight(1f))
 
-            val gradientBrush = Brush.horizontalGradient(listOf(Color(0xFF00D9A6), Color(0xFF8B5CF6)))
+            val gradientBrush = Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.primary))
             Button(
                 onClick = onRequestSwap,
                 enabled = state.target != null && !state.busy && state.copies.isNotEmpty(),
@@ -98,9 +118,9 @@ fun MatchDetailScreen(
                 onClick = onNavigateChat,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(26.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF282834))
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                Text(stringResource(Res.string.chat), fontWeight = FontWeight.Bold, color = Color.White)
+                Text(stringResource(Res.string.chat), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
             }
         }
     }

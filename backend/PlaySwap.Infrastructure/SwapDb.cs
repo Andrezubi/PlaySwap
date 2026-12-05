@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using PlaySwap.Domain;
+using Console = PlaySwap.Domain.Console;
 
 namespace PlaySwap.Infrastructure;
 

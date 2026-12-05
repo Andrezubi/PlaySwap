@@ -16,13 +16,15 @@ public sealed class CopyDto
     public required string Title { get; init; }
     public required string Console { get; init; }
 }
+public record ComparisonDto(CopyDto Target, string[] OwnWishlist, string[] TheirWishlist, int Compatibility);
 public record ExchangeDto(uint Id, string Status, uint ProposerUserId, uint ReceiverUserId, string Counterpart,
     string[] OfferedTitles, string[] RequestedTitles, DateTime? StartDate, DateTime? DueDate, bool CanAccept);
 public record Page<T>(IReadOnlyList<T> Items, [property: System.Text.Json.Serialization.JsonPropertyName("page")] int PageNumber, int PageSize, int TotalCount);
 public interface IExchangeService
 {
-    Task<Page<CopyDto>> Copies(uint actor, string scope, string? q, int page, int size);
+    Task<Page<CopyDto>> Copies(uint actor, string scope, string? q, int page, int size, string? console = null);
     Task<CopyDto> Copy(uint id);
+    Task<ComparisonDto> Comparison(uint actor, uint id);
     Task<CreatedExchange> Propose(uint actor, Proposal request);
     Task Accept(uint actor, uint id);
     Task<Page<ExchangeDto>> List(uint actor, string tab, int page, int size);

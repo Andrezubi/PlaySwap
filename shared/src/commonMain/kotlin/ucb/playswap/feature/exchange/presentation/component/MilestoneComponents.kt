@@ -1,6 +1,7 @@
 package ucb.playswap.feature.exchange.presentation.component
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,7 +27,7 @@ fun FailureText(failure: Failure) {
         Failure.Network -> Res.string.error_network
         Failure.Server -> Res.string.error_server
     }
-    Text(stringResource(resource), color = MaterialTheme.colorScheme.error)
+    Text(stringResource(resource), modifier = Modifier.testTag("proposal.error"), color = MaterialTheme.colorScheme.error)
 }
 
 @Composable

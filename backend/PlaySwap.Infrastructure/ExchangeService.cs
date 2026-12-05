@@ -23,17 +23,40 @@ public sealed class ExchangeService(SwapDb db) : IExchangeService
         return (page - 1) * size;
     }
 
-    public async Task<Page<CopyDto>> Copies(uint actor, string scope, string? q, int page, int size)
+    public async Task<Page<CopyDto>> Copies(uint actor, string scope, string? q, int page, int size, string? console = null)
     {
         var offset = Offset(page, size);
         if (scope is not ("mine" or "others")) throw new RuleException(400, "Invalid scope.");
         var query = AvailableCopies.Where(c => scope == "mine" ? c.OwnerId == actor : c.OwnerId != actor);
+        if (!string.IsNullOrWhiteSpace(console)) query = query.Where(c => c.Console == console);
         if (!string.IsNullOrWhiteSpace(q)) query = query.Where(c => c.Title.Contains(q.Trim()));
         return new(await query.OrderBy(c => c.Id).Skip(offset).Take(size).ToListAsync(), page, size, await query.CountAsync());
     }
 
     public async Task<CopyDto> Copy(uint id) => await AvailableCopies.SingleOrDefaultAsync(c => c.Id == id)
         ?? throw new RuleException(404, "Available copy not found.");
+
+    public async Task<ComparisonDto> Comparison(uint actor, uint id)
+    {
+        var target = await Copy(id);
+        if (target.OwnerId == actor) throw new RuleException(400, "Choose another participant.");
+        var peer = target.OwnerId;
+        var wishes = await (from w in db.Set<UserWishlist>()
+                            join g in db.Set<Game>() on w.GameId equals g.Id
+                            where w.UserId == actor || w.UserId == peer
+                            orderby g.Name, g.Id
+                            select new { w.UserId, w.GameId, g.Name }).ToListAsync();
+        var matches = await (from c in db.Set<GameCopy>()
+                             join uc in db.Set<UserConsoles>() on c.ConsoleId equals uc.ConsoleId
+                             where c.ListingStatus == "Available" && ((c.UserId == peer && uc.UserId == actor)
+                                 || (c.UserId == actor && uc.UserId == peer))
+                             select new { uc.UserId, c.GameId }).Distinct().ToListAsync();
+        var eligible = matches.Select(m => (m.UserId, m.GameId)).ToHashSet();
+        var count = wishes.Count(w => eligible.Contains((w.UserId, w.GameId)));
+        var percent = wishes.Count == 0 ? 0 : (int)Math.Round(100.0 * count / wishes.Count, MidpointRounding.AwayFromZero);
+        return new(target, wishes.Where(w => w.UserId == actor).Select(w => w.Name).ToArray(),
+            wishes.Where(w => w.UserId == peer).Select(w => w.Name).ToArray(), percent);
+    }
 
     // Acquire physical copy locks in the same order for overlapping proposals.
     private async Task<GameCopy> LockCopy(uint id)

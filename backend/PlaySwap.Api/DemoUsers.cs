@@ -29,6 +29,7 @@ internal static class DemoUsers
             db.Add(user);
             await db.SaveChangesAsync();
             db.Add(new GameCopy { UserId = user.Id, GameId = game, ConsoleId = 1, Condition = "Good", ListingStatus = "Available" });
+            db.Add(new UserWishlist { UserId = user.Id, GameId = game == 1 ? 2u : 1u });
             db.Add(new UserConsoles { UserId = user.Id, ConsoleId = 1, IsPrimary = true });
             await db.SaveChangesAsync();
         }

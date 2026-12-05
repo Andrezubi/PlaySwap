@@ -4,17 +4,52 @@
 > Preserve the existing UI/assets except the deviations in `docs/decisions.md` §1.
 > Update checkboxes and the status log as work proceeds. A slice is done only when its **Acceptance** passes.
 
+## Rubric tracker
+
+Update each row with its status and evidence as work progresses.
+Use Pending, In progress, Blocked, or Verified. Mark a criterion Verified
+only after checking the evidence listed below.
+
+| Criterion | Points | Status | Acceptance evidence |
+|---|---:|---|---|
+| Design System | 5 | Pending | Shared color, typography and spacing tokens plus reusable components used in the main flow. |
+| Figma mockups | 2 | Pending | Original Figma link or official export, with the main frames matched to their implemented screens. |
+| Clean Architecture | 20 | Pending | Main features separate `data`, `domain`, and `presentation`. Domain is independent of UI and infrastructure. |
+| MVVM / MVI | 20 | In progress | Main screens send events to ViewModels and render state for loading, empty, success, and error. |
+| Koin | 5 | Pending | The Android app starts and resolves the dependencies used by the main flow. |
+| Unit and UI tests | 18 | Verified | Exchange rule and ViewModel tests passed. Both Android proposal UI tests passed on the Pixel 9 emulator. See the status log for commands and counts. |
+| Firebase Remote Config | 5 | Pending | An observable parameter change after fetch and activation, with verified offline defaults. |
+| Ktor REST and/or Room | 5 | In progress | The Android flow uses Ktor REST and displays exchange data persisted by the backend after restart. |
+| Internal or Firebase notifications | 5 | Pending | A real exchange event triggers a notification that can be demonstrated. |
+| Localize resource management | 5 | Pending | Spanish and English resources are used in the main flow, language switching works, and the course-required Localize integration is verified. |
+| App demo | 10 | Pending | Repeatable Android demo with two users showing proposal, acceptance, persistence after restart, notification, language change, and Remote Config. |
+| **Total** | **100** | | |
+
+## First graded milestone
+
+- [x] Record the Android build and existing test results as the baseline (Windows rerun in the status log).
+- [ ] Start the backend and load reproducible development data for two users.
+- [ ] Sign in as User A and open the correct game from the catalog or search.
+- [ ] Submit a temporary exchange with copies from both participants.
+- [ ] Sign in as User B and accept the proposal.
+- [ ] Restart the app and verify that both users can still see the exchange.
+- [x] Verify that a failed submission shows an error and does not open confirmation (instrumented Compose test with a repository double).
+- [x] Run unit tests and Android UI tests. Record commands, results, and blockers in the status log.
+
+**Acceptance:** The Android app demonstrates the full exchange flow against the
+backend, persists the correct state, and passes the relevant unit and UI tests.
+
 ## 0. Discovery and baseline
 
 - [ ] Inspect repo root, Git status, Gradle settings/catalog, Android config, source sets, dependency versions.
 - [ ] Inspect all files under `kotlin/ucb/playswap/` (DI, navigation, Ktor client, theme, feature stubs/screens).
-- [ ] Determine whether a backend exists; create `backend/` only if absent.
+- [x] Determine whether a backend exists; create `backend/` only if absent.
 - [ ] Inspect `PlaySwap.pdf`; list screens/flows and note which match a deviation in `decisions.md` §1.
 - [ ] Locate the latest local SQL schema; diff against the supplied `SwapPlayDB` script. Confirm
       `Exchange.StartDate/DueDate` are `DATETIME NULL` in the actual DB.
-- [ ] Check `decisions.md` §6 approval statuses and record which extensions are approved.
+- [x] Check `decisions.md` §6 approval statuses and record which extensions are approved.
 - [ ] Verify the MySQL EF Core provider supports .NET 10 + MySQL 9; record chosen package versions.
-- [ ] Record baseline Android and backend build/test status.
+- [x] Record baseline Android and backend build/test status.
 - [ ] Write a short dependency-aware plan in the status log.
 
 **Acceptance:** baseline recorded in the status log; conflicts (if any) reported, not silently resolved.
@@ -22,7 +57,7 @@
 ## 1. Foundations
 
 ### Backend
-- [ ] ASP.NET Core Web API (.NET 10) with the project layout from AGENTS.md (if absent).
+- [x] ASP.NET Core Web API (.NET 10) with the project layout from AGENTS.md (if absent).
 - [ ] EF Core + verified MySQL provider; Swagger/OpenAPI with JWT auth scheme; DI; centralized error handling
       (problem-details); logging with redaction; environment config; restrictive CORS.
 - [ ] Test project with Testcontainers `mysql:9` fixture (Docker required) and an in-process `WebApplicationFactory`.
@@ -30,8 +65,8 @@
       `` `Condition` `` quoted, unsigned IDs, composite keys, unique keys, indexes, checks, defaults, delete
       behaviors, UTC DATETIME.
 - [ ] Compare EF model against the actual DB; no renames, no destructive migrations.
-- [ ] Seed script for `Console`, `Game`, `GameConsoleCompatibility` in `backend/seed/` (read-only catalog).
-- [ ] Write `docs/api-contract.md` skeleton (conventions: pagination, errors, auth, timestamps).
+- [x] Seed script for `Console`, `Game`, `GameConsoleCompatibility` in `backend/seed/` (read-only catalog).
+- [x] Write `docs/api-contract.md` skeleton (conventions: pagination, errors, auth, timestamps).
 - [ ] README: local setup, MySQL 9 config, required env vars (DB, JWT, Firebase), Swagger URL.
 
 ### Mobile
@@ -237,16 +272,31 @@ MySQL 9; non-participants get 404.
 - [ ] Compare UI against `PlaySwap.pdf`; confirm only the permitted deviations differ.
 - [ ] Update the status log with results, blockers and limitations.
 
-### Not required
-UI automation tests; separate black-box API test suite.
+### Optional coverage
+
+A separate black-box API suite is optional. Automated Android UI tests are
+required and tracked in the rubric table.
 
 ## Status log
 
-- Baseline: Not inspected
-- Approved schema extensions: none yet (see `docs/decisions.md` §6)
-- Current phase: Not started
-- Android build: Not run
-- Backend build: Not run
-- Mobile tests: Not run
-- Backend tests: Not run
-- Blockers: None recorded
+### Windows baseline
+
+At `d90ce58`, the repository contained the Android app with static catalog and exchange screens, two arithmetic example tests and no backend project. With the Android Studio JDK, `.\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest --rerun-tasks --console=plain` returned `BUILD SUCCESSFUL in 22s` (81 tasks executed). Both example tests passed.
+
+### Exchange milestone verification
+
+| Windows command | Verified outcome |
+|---|---|
+| `.\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest :androidApp:connectedDebugAndroidTest --console=plain` | `BUILD SUCCESSFUL in 40s`. The 7 host tests passed (2 baseline, 3 proposal rules/ViewModel, 2 Ktor MockEngine). Both instrumented Compose tests passed on the Pixel 9 emulator running Android 17. |
+| `dotnet build backend/PlaySwap.slnx --no-restore --verbosity quiet` | .NET 10 build succeeded with 0 warnings and 0 errors. |
+| `dotnet test backend/PlaySwap.slnx --no-restore --filter 'Category!=MySQL9' --verbosity quiet` | 18 passed. Tests cover proposal validation, receiver-only acceptance, reservation conflicts, EF model construction, anonymous requests and the Swagger contract. |
+
+The host tests exercise both copy IDs, session restoration with test storage, unauthorized responses, duplicate submission and retry. The Compose tests use the real form and ViewModel with a repository double. Successful submission opens confirmation. A simulated conflict displays an error, retains the selected copy and keeps the form open.
+
+### Pending acceptance on MySQL 9
+
+- The project owner confirmed that `SwapPlayDB` does not exist on the workstation. `DATABASE.txt` is the authorized schema reference. It defines 13 tables and nullable `Exchange.StartDate` and `DueDate`. All proposed schema extensions remain pending approval.
+- Docker was unavailable for this run. The isolated development service in `backend/compose.yaml` targets MySQL 9 on loopback port 3309 with its own volume. Loading the development schema and demo accounts, comparing the live DDL with the snapshot, and checking EF mappings against that instance remain pending.
+- Run `dotnet test backend/PlaySwap.slnx --filter 'Category=MySQL9'` when Docker is available. The authored Testcontainers case checks two concurrent acceptances, copy reservations, notifications and visibility from a fresh database context.
+- The Android end-to-end milestone remains **pending**. Sign in as A, select B’s copy, submit a proposal with a copy from each user, then sign in as B and accept. Restart the app and verify the same accepted exchange appears in the active list for **both** accounts against the development API.
+- The design reference reviewed was `SwapPlay mockup.pdf` (19 pages), including home/search (5/12), comparison (6), proposal (7), confirmation (8), exchanges (10) and login (16). Full visual verification remains pending.

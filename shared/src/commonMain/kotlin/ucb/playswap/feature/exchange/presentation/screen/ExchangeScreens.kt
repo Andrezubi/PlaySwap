@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.items
 import kotlin.time.Clock
 import kotlin.time.Instant
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,14 +65,14 @@ fun RequestFormScreen(
                     title = { Text(stringResource(Res.string.request), color = Color.White, fontWeight = FontWeight.Bold) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            BackIcon(modifier = Modifier.size(20.dp), color = Color.White)
+                            BackIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0B0B0F))
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
                 )
             }
         },
-        containerColor = Color(0xFF0B0B0F)
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding).navigationBarsPadding().padding(20.dp)) {
             LoadStatus(state) { viewModel.loadForm(gameId.toLong()) }
@@ -106,11 +107,11 @@ fun RequestFormScreen(
                 }
             }
             Spacer(modifier = Modifier.weight(1f))
-            val gradientBrush = Brush.horizontalGradient(listOf(Color(0xFF00D9A6), Color(0xFF8B5CF6)))
+            val gradientBrush = Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.primary))
             Button(
                 onClick = viewModel::submit,
                 enabled = state.target != null && !state.busy && state.offered.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(gradientBrush),
+                modifier = Modifier.testTag("proposal.submit").fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(gradientBrush),
                 colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
             ) {
                 Text(stringResource(Res.string.submit), fontWeight = FontWeight.Bold, color = Color.White)
@@ -120,9 +121,9 @@ fun RequestFormScreen(
                 onClick = onBack,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(26.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF282834))
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                Text(stringResource(Res.string.cancel), fontWeight = FontWeight.Bold, color = Color.White)
+                Text(stringResource(Res.string.cancel), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
             }
         }
     }
@@ -132,35 +133,35 @@ fun RequestFormScreen(
 fun RequestSentScreen(
     onNavigateHome: () -> Unit
 ) {
-    Scaffold(containerColor = Color(0xFF0B0B0F)) { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                modifier = Modifier.size(100.dp).clip(CircleShape).background(Color(0xFF00D9A6).copy(alpha = 0.15f)),
+                modifier = Modifier.size(100.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
-                    modifier = Modifier.size(80.dp).clip(CircleShape).background(Color(0xFF00D9A6).copy(alpha = 0.25f)),
+                    modifier = Modifier.size(80.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    CheckIcon(modifier = Modifier.size(28.dp), color = Color(0xFF00D9A6))
+                    CheckIcon(modifier = Modifier.size(28.dp), color = MaterialTheme.colorScheme.secondary)
                 }
             }
             Spacer(modifier = Modifier.height(28.dp))
-            Text(stringResource(Res.string.sent), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(stringResource(Res.string.sent), modifier = Modifier.testTag("proposal.confirmation"), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 stringResource(Res.string.sent_message),
                 fontSize = 14.sp,
-                color = Color(0xFFA3A3C2),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 lineHeight = 20.sp
             )
             Spacer(modifier = Modifier.height(48.dp))
-            val gradientBrush = Brush.horizontalGradient(listOf(Color(0xFF00D9A6), Color(0xFF8B5CF6)))
+            val gradientBrush = Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.primary))
             Button(
                 onClick = onNavigateHome,
                 modifier = Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(gradientBrush),
@@ -188,9 +189,9 @@ fun ExchangesListScreen(
 
     Scaffold(
         topBar = {
-            Column(modifier = Modifier.fillMaxWidth().background(Color(0xFF0B0B0F)).statusBarsPadding().padding(20.dp)) {
-                Text(stringResource(Res.string.list_title), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text(stringResource(Res.string.list_sub), fontSize = 13.sp, color = Color(0xFFA3A3C2))
+            Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(20.dp)) {
+                Text(stringResource(Res.string.list_title), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                Text(stringResource(Res.string.list_sub), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(modifier = Modifier.fillMaxWidth()) {
                     TabItem(stringResource(Res.string.pending), selectedTab == 0) { if (!state.busy) selectedTab = 0 }
@@ -212,7 +213,7 @@ fun ExchangesListScreen(
                 }
             )
         },
-        containerColor = Color(0xFF0B0B0F)
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -261,8 +262,8 @@ fun RowScope.TabItem(title: String, selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier.weight(1f).clickable { onClick() }.padding(bottom = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(title, fontWeight = FontWeight.Bold, color = if (selected) Color(0xFF00D9A6) else Color(0xFFA3A3C2), fontSize = 13.sp)
+        Text(title, fontWeight = FontWeight.Bold, color = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         Spacer(modifier = Modifier.height(6.dp))
-        Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(if (selected) Color(0xFF00D9A6) else Color.Transparent))
+        Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(if (selected) MaterialTheme.colorScheme.secondary else Color.Transparent))
     }
 }

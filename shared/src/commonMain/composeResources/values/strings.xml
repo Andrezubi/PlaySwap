@@ -61,4 +61,12 @@
     <string name="cancelled">Cancelled</string>
     <string name="completed">Completed</string>
     <string name="welcome_intro">Exchange games temporarily with gamers near you.</string>
+    <string name="wishlist_self">YOUR WISHLIST</string>
+    <string name="wishlist_peer">%1$s WANTS</string>
+    <string name="empty_wishlist">No wishlist games</string>
+    <string name="welcome_title">Exchange games.\nDiscover new worlds.</string>
+    <string name="get_started">Get started</string>
+    <string name="has_account">Already have an account? </string>
+    <string name="sign_in">Sign in</string>
+    <string name="compat">%1$d%% compatible</string>
 </resources>

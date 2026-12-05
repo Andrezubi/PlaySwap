@@ -14,6 +14,8 @@ import ucb.playswap.feature.exchange.domain.repository.ExchangeRepository
 @Serializable internal data class CopyDto(val id: Long, val ownerId: Long, val ownerName: String, val title: String, val console: String) {
     fun domain() = Copy(id, ownerId, ownerName, title, console)
 }
+@Serializable private data class ComparisonDto(val target: CopyDto, val ownWishlist: List<String>, val theirWishlist: List<String>, val compatibility: Int)
+@Serializable private data class MeDto(val name: String)
 @Serializable private data class ExchangeDto(val id: Long, val status: String, val counterpart: String,
     val offeredTitles: List<String>, val requestedTitles: List<String>, val canAccept: Boolean, val dueDate: String? = null)
 @Serializable private data class ProposalDto(val receiverUserId: Long, val offeredCopyIds: List<Long>, val requestedCopyIds: List<Long>,
@@ -31,15 +33,21 @@ class RestExchanges(private val client: HttpClient) : ExchangeRepository {
         }
     }
 
-    override suspend fun copies(mine: Boolean, query: String) = pages { page ->
+    override suspend fun copies(mine: Boolean, query: String, console: String?) = pages { page ->
         client.get("copies") {
             parameter("scope", if (mine) "mine" else "others")
             parameter("q", query)
+            console?.let { parameter("console", it) }
             parameter("page", page)
         }.body<Page<CopyDto>>()
     }.map(CopyDto::domain)
 
-    override suspend fun copy(id: Long) = apiCall { client.get("copies/$id").body<CopyDto>().domain() }
+    override suspend fun comparison(id: Long) = apiCall {
+        val dto = client.get("copies/$id/comparison").body<ComparisonDto>()
+        Comparison(dto.target.domain(), dto.ownWishlist, dto.theirWishlist, dto.compatibility)
+    }
+
+    override suspend fun currentName() = apiCall { client.get("auth/me").body<MeDto>().name }
 
     override suspend fun propose(proposal: Proposal) {
         val start = Clock.System.now()

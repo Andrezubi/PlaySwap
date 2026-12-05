@@ -5,7 +5,9 @@ JSON en camelCase. Los identificadores son enteros positivos sin signo. Fechas I
 | Método y ruta | Entrada | Respuesta |
 |---|---|---|
 | POST /auth/login | email, password | 200 {token,userId} |
-| GET /copies | scope=mine u others (por defecto), q opcional | 200 página de copias disponibles con id, ownerId, ownerName, gameId, title, console |
+| GET /copies | scope=mine u others (por defecto), q y console opcionales | 200 página de copias disponibles con id, ownerId, ownerName, gameId, title, console |
+| GET /copies/{id}/comparison | copia disponible de otro usuario | 200 {target, ownWishlist, theirWishlist, compatibility}. Las listas contienen títulos del catálogo y el porcentaje usa la fórmula de decisions §3. |
+| GET /auth/me | sesión vigente | 200 {name} con el nombre del propio usuario |
 | GET /copies/{id} | ID de la copia | 200 copia disponible |
 | POST /exchanges | receiverUserId, offeredCopyIds[], requestedCopyIds[], startDate?, dueDate?, message? | 201 {id} tras persistir propuesta, copias, conversación y notificación |
 | GET /exchanges | tab=pending, active o history | 200 página con id, status, proposerUserId, receiverUserId, counterpart, offeredTitles, requestedTitles, startDate, dueDate, canAccept |

@@ -40,12 +40,12 @@ fun HomeFeedScreen(
 ) {
     val vm = koinViewModel<ExchangeViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(vm) { vm.catalog("") }
+    LaunchedEffect(vm) { vm.catalog("", includeName = true) }
 
     Scaffold(
         topBar = {
             Surface(
-                color = Color(0xFF0B0B0F),
+                color = MaterialTheme.colorScheme.background,
                 tonalElevation = 0.dp
             ) {
                 Row(
@@ -56,21 +56,21 @@ fun HomeFeedScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(
                             painter = painterResource(Res.drawable.mateo_avatar),
-                            contentDescription = "Mateo Avatar",
+                            contentDescription = null,
                             modifier = Modifier.size(44.dp).clip(CircleShape),
                             contentScale = ContentScale.Crop
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text(stringResource(Res.string.greeting), fontSize = 13.sp, color = Color(0xFFA3A3C2))
-                            Text("PlaySwap", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(stringResource(Res.string.greeting), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(state.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
                         }
                     }
                     Box(
-                        modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF181818)),
+                        modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
                         contentAlignment = Alignment.Center
                     ) {
-                        BellIcon(modifier = Modifier.size(20.dp), color = Color.White)
+                        BellIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
                     }
                 }
             }
@@ -88,7 +88,7 @@ fun HomeFeedScreen(
                 }
             )
         },
-        containerColor = Color(0xFF0B0B0F)
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
@@ -97,17 +97,31 @@ fun HomeFeedScreen(
         ) {
             item {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(stringResource(Res.string.catalog), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(stringResource(Res.string.catalog), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(stringResource(Res.string.catalog_sub), fontSize = 13.sp, color = Color(0xFFA3A3C2))
+                Text(stringResource(Res.string.catalog_sub), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(8.dp))
             }
             item {
-                LoadStatus(state) { vm.catalog("") }
+                LoadStatus(state) { vm.catalog("", includeName = true) }
                 if (!state.busy && state.error == null && state.copies.isEmpty()) Text(stringResource(Res.string.empty_copies))
             }
             items(state.copies, key = { it.id }) { copy ->
-                CatalogCard(copy) { onNavigateToDetail(copy.id.toString()) }
+                Card(modifier = Modifier.fillMaxWidth().clickable { onNavigateToDetail(copy.id.toString()) },
+                    shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp,
+                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f))) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            PersonIcon(Modifier.size(40.dp), MaterialTheme.colorScheme.secondary)
+                            Text(copy.ownerName, Modifier.padding(start = 10.dp), fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Text(stringResource(Res.string.available), fontSize = 11.sp)
+                        Cover(copy.title, Modifier.width(76.dp).height(100.dp))
+                        Text(copy.title, fontWeight = FontWeight.Bold)
+                        Text(copy.console, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
             }
         }
     }
@@ -134,17 +148,17 @@ fun PlaySwapBottomNav(
     onTabSelected: (Int) -> Unit
 ) {
     NavigationBar(
-        containerColor = Color(0xFF0B0B0F),
+        containerColor = MaterialTheme.colorScheme.background,
         tonalElevation = 8.dp
     ) {
-        val items = listOf("Inicio", "Buscar", "Mis juegos", "Intercambios", "Perfil")
+        val items = listOf(Res.string.bottom_home, Res.string.bottom_search, Res.string.bottom_games, Res.string.bottom_exchanges, Res.string.bottom_profile)
 
         items.forEachIndexed { index, item ->
             NavigationBarItem(
                 selected = currentTab == index,
                 onClick = { onTabSelected(index) },
                 icon = {
-                    val iconColor = if (currentTab == index) Color(0xFF00D9A6) else Color(0xFFA3A3C2)
+                    val iconColor = if (currentTab == index) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
                     when (index) {
                         0 -> HomeIcon(modifier = Modifier.size(22.dp), color = iconColor)
                         1 -> SearchIcon(modifier = Modifier.size(22.dp), color = iconColor)
@@ -153,12 +167,12 @@ fun PlaySwapBottomNav(
                         else -> PersonIcon(modifier = Modifier.size(22.dp), color = iconColor)
                     }
                 },
-                label = { Text(item, fontSize = 11.sp) },
+                label = { Text(stringResource(item), fontSize = 11.sp) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color(0xFF00D9A6),
-                    selectedTextColor = Color(0xFF00D9A6),
-                    unselectedIconColor = Color(0xFFA3A3C2),
-                    unselectedTextColor = Color(0xFFA3A3C2),
+                    selectedIconColor = MaterialTheme.colorScheme.secondary,
+                    selectedTextColor = MaterialTheme.colorScheme.secondary,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     indicatorColor = Color.Transparent
                 )
             )
@@ -178,24 +192,25 @@ fun SearchScreen(
     var query by remember { mutableStateOf("") }
     val vm = koinViewModel<ExchangeViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(query) { vm.catalog(query) }
     val filters = listOf("PS5", "PS4", "Xbox", "Switch", "1 km", "5 km", "10 km")
-    var selectedFilter by remember { mutableStateOf("PS5") }
+    val consoles = mapOf("PS5" to "PlayStation 5", "PS4" to "PlayStation 4", "Xbox" to "Xbox Series X", "Switch" to "Nintendo Switch")
+    var selectedFilter by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(query, selectedFilter) { vm.catalog(query, console = consoles[selectedFilter]) }
 
     Scaffold(
         topBar = {
-            Column(modifier = Modifier.fillMaxWidth().background(Color(0xFF0B0B0F)).statusBarsPadding().padding(top = 16.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(top = 16.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text(stringResource(Res.string.search_hint), color = Color(0xFFA3A3C2)) },
+                    placeholder = { Text(stringResource(Res.string.search_hint), color = MaterialTheme.colorScheme.onSurfaceVariant) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFF8B5CF6),
-                        unfocusedBorderColor = Color(0xFF282834),
-                        focusedContainerColor = Color(0xFF121218),
-                        unfocusedContainerColor = Color(0xFF121218)
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
                     )
                 )
                 Spacer(modifier = Modifier.height(12.dp))
@@ -206,13 +221,14 @@ fun SearchScreen(
                     filters.forEach { filter ->
                         FilterChip(
                             selected = selectedFilter == filter,
-                            onClick = { selectedFilter = filter },
+                            onClick = { selectedFilter = filter.takeUnless { it == selectedFilter } },
+                            enabled = filter in consoles,
                             label = { Text(filter) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFF00D9A6),
+                                selectedContainerColor = MaterialTheme.colorScheme.secondary,
                                 selectedLabelColor = Color.Black,
-                                containerColor = Color(0xFF181818),
-                                labelColor = Color.White
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                labelColor = MaterialTheme.colorScheme.onBackground
                             )
                         )
                     }
@@ -232,13 +248,13 @@ fun SearchScreen(
                 }
             )
         },
-        containerColor = Color(0xFF0B0B0F)
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Text(stringResource(Res.string.results), fontSize = 11.sp)
-                LoadStatus(state) { vm.catalog(query) }
+                LoadStatus(state) { vm.catalog(query, console = consoles[selectedFilter]) }
                 if (!state.busy && state.error == null && state.copies.isEmpty()) Text(stringResource(Res.string.empty_copies))
             }
             items(state.copies, key = { it.id }) { copy -> CatalogCard(copy) { onNavigateToDetail(copy.id.toString()) } }

@@ -12,7 +12,7 @@ import ucb.playswap.feature.exchange.domain.repository.ExchangeRepository
 
 data class ExchangeState(val busy: Boolean = false, val error: Failure? = null,
     val copies: List<Copy> = emptyList(), val target: Copy? = null, val offered: Set<Long> = emptySet(),
-    val days: Int = 14, val exchanges: List<ExchangeRow> = emptyList())
+    val comparison: Comparison? = null, val name: String = "", val days: Int = 14, val exchanges: List<ExchangeRow> = emptyList())
 
 class ExchangeViewModel(private val repository: ExchangeRepository) : ViewModel() {
     private val mutable = MutableStateFlow(ExchangeState())
@@ -40,15 +40,16 @@ class ExchangeViewModel(private val repository: ExchangeRepository) : ViewModel(
         }
     }
 
-    fun catalog(query: String) = runLoad {
-        val copies = repository.copies(false, query)
-        mutable.update { it.copy(copies = copies) }
+    fun catalog(query: String, includeName: Boolean = false, console: String? = null) = runLoad {
+        val name = if (includeName) repository.currentName() else state.value.name
+        val copies = repository.copies(false, query, console)
+        mutable.update { it.copy(copies = copies, name = name) }
     }
 
     fun loadForm(id: Long) = runLoad {
-        val target = repository.copy(id)
+        val comparison = repository.comparison(id)
         val own = repository.copies(true)
-        mutable.update { it.copy(target = target, copies = own, offered = own.take(1).map(Copy::id).toSet()) }
+        mutable.update { it.copy(target = comparison.target, comparison = comparison, copies = own, offered = own.take(1).map(Copy::id).toSet()) }
     }
 
     fun select(id: Long) {

@@ -1,6 +1,7 @@
 package ucb.playswap.feature.exchange.domain.model
 
 data class Copy(val id: Long, val ownerId: Long, val ownerName: String, val title: String, val console: String)
+data class Comparison(val target: Copy, val ownWishlist: List<String>, val theirWishlist: List<String>, val compatibility: Int)
 data class Proposal(val receiverId: Long, val offered: List<Long>, val requested: List<Long>, val days: Int) {
     fun valid(): Boolean {
         val ids = offered + requested

@@ -24,8 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
-import playswap.shared.generated.resources.Res
-import playswap.shared.generated.resources.welcome_illustration
+import playswap.shared.generated.resources.*
 import ucb.playswap.core.theme.GamePadIcon
 import ucb.playswap.core.theme.PersonIcon
 import ucb.playswap.core.theme.*
@@ -41,30 +40,30 @@ fun SplashScreen(
         onNavigateToWelcome()
     }
     Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF0B0B0F)),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF181818)),
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
-                GamePadIcon(modifier = Modifier.size(32.dp), color = Color(0xFF00D9A6))
+                GamePadIcon(modifier = Modifier.size(32.dp), color = MaterialTheme.colorScheme.secondary)
             }
             Spacer(modifier = Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Play", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("Swap", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00D9A6))
+                Text("Play", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                Text("Swap", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
             }
             Spacer(modifier = Modifier.height(4.dp))
-            Text("COCHABAMBA", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFA3A3C2), letterSpacing = 2.sp)
+            Text("COCHABAMBA", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 2.sp)
         }
 
         Box(
             modifier = Modifier.fillMaxSize().padding(bottom = 32.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
-            Text("Versión 1.0.4 · Cochabamba", fontSize = 12.sp, color = Color(0xFFA3A3C2))
+            Text("Versión 1.0.4 · Cochabamba", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -76,7 +75,7 @@ fun WelcomeScreen(
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = Color(0xFF0B0B0F)
+        color = MaterialTheme.colorScheme.background
     ) {
         Column(
             modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp),
@@ -89,18 +88,18 @@ fun WelcomeScreen(
                 horizontalArrangement = Arrangement.Center
             ) {
                 Box(
-                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF181818)),
+                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
-                    GamePadIcon(modifier = Modifier.size(20.dp), color = Color(0xFF00D9A6))
+                    GamePadIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.secondary)
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Play", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Text("Swap", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00D9A6))
+                        Text("Play", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                        Text("Swap", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
                     }
-                    Text("COCHABAMBA", fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFA3A3C2), letterSpacing = 1.5.sp)
+                    Text("COCHABAMBA", fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 1.5.sp)
                 }
             }
 
@@ -114,7 +113,7 @@ fun WelcomeScreen(
                         .fillMaxWidth()
                         .height(260.dp)
                         .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xFF181818)),
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
@@ -128,19 +127,19 @@ fun WelcomeScreen(
                 Spacer(modifier = Modifier.height(28.dp))
 
                 Text(
-                    text = "Intercambia juegos.\nDescubre nuevos mundos.",
+                    text = stringResource(Res.string.welcome_title),
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onBackground,
                     lineHeight = 32.sp
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "Encuentra a gamers cerca de ti en Cochabamba. Presta tus juegos de siempre y juega a lo que siempre quisiste gratis.",
+                    text = stringResource(Res.string.welcome_intro),
                     fontSize = 14.sp,
-                    color = Color(0xFFA3A3C2),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 20.sp
                 )
             }
@@ -150,7 +149,7 @@ fun WelcomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 val gradientButtonBrush = Brush.horizontalGradient(
-                    colors = listOf(Color(0xFF00D9A6), Color(0xFF8B5CF6))
+                    colors = listOf(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.primary)
                 )
                 Button(
                     onClick = onNavigateToRegister,
@@ -161,7 +160,7 @@ fun WelcomeScreen(
                         .background(gradientButtonBrush),
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
                 ) {
-                    Text("Comenzar", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(stringResource(Res.string.get_started), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -170,8 +169,8 @@ fun WelcomeScreen(
                     modifier = Modifier.clickable { onNavigateToLogin() },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("¿Ya tienes cuenta? ", fontSize = 14.sp, color = Color(0xFFA3A3C2))
-                    Text("Inicia sesión", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00D9A6))
+                    Text(stringResource(Res.string.has_account), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.sign_in), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
                 }
             }
         }
@@ -190,7 +189,7 @@ fun LoginScreen(
 
     LaunchedEffect(viewModel) { viewModel.success.collect { onLoginSuccess() } }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0B0B0F)) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.SpaceBetween,
@@ -203,35 +202,35 @@ fun LoginScreen(
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Box(
-                        modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF181818)),
+                        modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
                         contentAlignment = Alignment.Center
                     ) {
-                        GamePadIcon(modifier = Modifier.size(20.dp), color = Color(0xFF00D9A6))
+                        GamePadIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.secondary)
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Play", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("Swap", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00D9A6))
+                            Text("Play", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                            Text("Swap", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
                         }
-                        Text("COCHABAMBA", fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFA3A3C2), letterSpacing = 1.5.sp)
+                        Text("COCHABAMBA", fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 1.5.sp)
                     }
                 }
 
                 Spacer(modifier = Modifier.height(36.dp))
-                Text(stringResource(Res.string.welcome_back), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(stringResource(Res.string.welcome_back), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     stringResource(Res.string.welcome_desc),
                     fontSize = 14.sp,
-                    color = Color(0xFFA3A3C2),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 20.sp,
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(28.dp))
 
-                Text(stringResource(Res.string.email), fontSize = 13.sp, color = Color(0xFFA3A3C2), modifier = Modifier.fillMaxWidth())
+                Text(stringResource(Res.string.email), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
                     value = email,
@@ -239,16 +238,16 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFF00D9A6),
-                        unfocusedBorderColor = Color(0xFF282834),
-                        focusedContainerColor = Color(0xFF121218),
-                        unfocusedContainerColor = Color(0xFF121218)
+                        focusedBorderColor = MaterialTheme.colorScheme.secondary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
                     )
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Text(stringResource(Res.string.password), fontSize = 13.sp, color = Color(0xFFA3A3C2), modifier = Modifier.fillMaxWidth())
+                Text(stringResource(Res.string.password), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
                     value = pass,
@@ -257,10 +256,10 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFF00D9A6),
-                        unfocusedBorderColor = Color(0xFF282834),
-                        focusedContainerColor = Color(0xFF121218),
-                        unfocusedContainerColor = Color(0xFF121218)
+                        focusedBorderColor = MaterialTheme.colorScheme.secondary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
                     )
                 )
 
@@ -270,7 +269,7 @@ fun LoginScreen(
 
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 32.dp, bottom = 16.dp)) {
                 val gradientButtonBrush = Brush.horizontalGradient(
-                    colors = listOf(Color(0xFF00D9A6), Color(0xFF8B5CF6))
+                    colors = listOf(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.primary)
                 )
                 Button(
                     enabled = !state.isLoading,
@@ -287,13 +286,13 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
                 TextButton(onClick = onNavigateToRegister) {
-                    Text(stringResource(Res.string.create_account), color = Color(0xFFA3A3C2), fontSize = 14.sp)
+                    Text(stringResource(Res.string.create_account), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     stringResource(Res.string.login_terms),
                     fontSize = 11.sp,
-                    color = Color(0xFFA3A3C2),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     lineHeight = 16.sp
                 )
