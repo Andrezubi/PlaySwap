@@ -1,0 +1,87 @@
+package ucb.playswap.feature.exchange.presentation.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import ucb.playswap.core.network.*
+import ucb.playswap.feature.exchange.domain.model.*
+import ucb.playswap.feature.exchange.domain.repository.ExchangeRepository
+
+data class ExchangeState(val busy: Boolean = false, val error: Failure? = null,
+    val copies: List<Copy> = emptyList(), val target: Copy? = null, val offered: Set<Long> = emptySet(),
+    val days: Int = 14, val exchanges: List<ExchangeRow> = emptyList())
+
+class ExchangeViewModel(private val repository: ExchangeRepository) : ViewModel() {
+    private val mutable = MutableStateFlow(ExchangeState())
+    val state = mutable.asStateFlow()
+    private val submitted = MutableSharedFlow<Unit>()
+    val confirmation = submitted.asSharedFlow()
+    private var read: Job? = null
+    private var writing = false
+
+    private fun runLoad(block: suspend () -> Unit) {
+        if (writing) return
+        read?.cancel()
+        mutable.update { it.copy(busy = true, error = null) }
+        read = viewModelScope.launch { execute(block) }
+    }
+
+    private suspend fun execute(block: suspend () -> Unit) {
+        try {
+            block()
+            mutable.update { it.copy(busy = false) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            mutable.update { it.copy(busy = false, error = (e as? ApiFailure)?.reason ?: Failure.Server) }
+        }
+    }
+
+    fun catalog(query: String) = runLoad {
+        val copies = repository.copies(false, query)
+        mutable.update { it.copy(copies = copies) }
+    }
+
+    fun loadForm(id: Long) = runLoad {
+        val target = repository.copy(id)
+        val own = repository.copies(true)
+        mutable.update { it.copy(target = target, copies = own, offered = own.take(1).map(Copy::id).toSet()) }
+    }
+
+    fun select(id: Long) {
+        if (state.value.busy) return
+        mutable.update { it.copy(offered = if (id in it.offered) it.offered - id else it.offered + id) }
+    }
+
+    fun duration(days: Int) { if (!state.value.busy) mutable.update { it.copy(days = days) } }
+
+    private fun write(block: suspend () -> Unit) {
+        if (writing || state.value.busy) return
+        writing = true
+        mutable.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch { try { execute(block) } finally { writing = false } }
+    }
+
+    fun submit() = write {
+        val form = state.value
+        val target = form.target ?: throw ApiFailure(Failure.Validation)
+        val proposal = Proposal(target.ownerId, form.offered.toList(), listOf(target.id), form.days)
+        if (!proposal.valid()) throw ApiFailure(Failure.Validation)
+        repository.propose(proposal)
+        submitted.emit(Unit)
+    }
+
+    fun list(tab: String) = runLoad {
+        val rows = repository.exchanges(tab)
+        mutable.update { it.copy(exchanges = rows) }
+    }
+
+    fun accept(id: Long) = write {
+        repository.accept(id)
+        val rows = repository.exchanges("pending")
+        mutable.update { it.copy(exchanges = rows) }
+    }
+}

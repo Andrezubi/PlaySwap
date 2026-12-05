@@ -10,6 +10,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.jetbrains.compose.resources.stringResource
+import ucb.playswap.feature.exchange.presentation.component.FailureText
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -181,15 +184,11 @@ fun LoginScreen(
     onLoginSuccess: () -> Unit,
     onNavigateToRegister: () -> Unit
 ) {
-    val state by viewModel.state.collectAsState()
-    var email by remember { mutableStateOf("mateo@correo.com") }
-    var pass by remember { mutableStateOf("12345678") }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var email by remember { mutableStateOf("") }
+    var pass by remember { mutableStateOf("") }
 
-    LaunchedEffect(state.isAuthenticated) {
-        if (state.isAuthenticated) {
-            onLoginSuccess()
-        }
-    }
+    LaunchedEffect(viewModel) { viewModel.success.collect { onLoginSuccess() } }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0B0B0F)) {
         Column(
@@ -220,10 +219,10 @@ fun LoginScreen(
                 }
 
                 Spacer(modifier = Modifier.height(36.dp))
-                Text("Vuelve a la partida", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(stringResource(Res.string.welcome_back), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    "Inicia sesión y sigue descubriendo juegos con tu comunidad en Cochabamba.",
+                    stringResource(Res.string.welcome_desc),
                     fontSize = 14.sp,
                     color = Color(0xFFA3A3C2),
                     lineHeight = 20.sp,
@@ -232,7 +231,7 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(28.dp))
 
-                Text("Correo electrónico", fontSize = 13.sp, color = Color(0xFFA3A3C2), modifier = Modifier.fillMaxWidth())
+                Text(stringResource(Res.string.email), fontSize = 13.sp, color = Color(0xFFA3A3C2), modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
                     value = email,
@@ -249,10 +248,11 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Text("Contraseña", fontSize = 13.sp, color = Color(0xFFA3A3C2), modifier = Modifier.fillMaxWidth())
+                Text(stringResource(Res.string.password), fontSize = 13.sp, color = Color(0xFFA3A3C2), modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
                     value = pass,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     onValueChange = { pass = it },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
@@ -265,12 +265,7 @@ fun LoginScreen(
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    "¿Olvidaste tu contraseña?",
-                    fontSize = 13.sp,
-                    color = Color(0xFF00D9A6),
-                    modifier = Modifier.align(Alignment.End).clickable { }
-                )
+                state.error?.let { FailureText(it) }
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 32.dp, bottom = 16.dp)) {
@@ -278,6 +273,7 @@ fun LoginScreen(
                     colors = listOf(Color(0xFF00D9A6), Color(0xFF8B5CF6))
                 )
                 Button(
+                    enabled = !state.isLoading,
                     onClick = { viewModel.emitEvent(AuthEvent.OnLogin(email, pass)) },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -286,16 +282,16 @@ fun LoginScreen(
                         .background(gradientButtonBrush),
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
                 ) {
-                    Text("Iniciar sesión", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(stringResource(Res.string.login), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
                 TextButton(onClick = onNavigateToRegister) {
-                    Text("¿Aún no tienes cuenta? Crea tu perfil", color = Color(0xFFA3A3C2), fontSize = 14.sp)
+                    Text(stringResource(Res.string.create_account), color = Color(0xFFA3A3C2), fontSize = 14.sp)
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    "Al iniciar sesión aceptas nuestros\nTérminos de uso y Política de privacidad.",
+                    stringResource(Res.string.login_terms),
                     fontSize = 11.sp,
                     color = Color(0xFFA3A3C2),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,

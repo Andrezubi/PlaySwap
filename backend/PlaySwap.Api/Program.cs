@@ -1,0 +1,91 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+using PlaySwap.Application;
+using PlaySwap.Domain;
+using PlaySwap.Infrastructure;
+
+var builder = WebApplication.CreateBuilder(args);
+string Required(string key) => builder.Configuration[key] ?? throw new InvalidOperationException($"Configure {key}.");
+var connection = Required("ConnectionStrings:SwapPlay");
+builder.Services.AddDbContext<SwapDb>(o => o.UseMySQL(connection));
+builder.Services.AddScoped<IExchangeService, ExchangeService>();
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+var issuer = Required("Jwt:Issuer");
+var audience = Required("Jwt:Audience");
+var secret = Encoding.UTF8.GetBytes(Required("Jwt:Key"));
+if (secret.Length < 32 || !int.TryParse(Required("Jwt:Minutes"), out var minutes) || minutes is < 1 or > 1440)
+    throw new InvalidOperationException("Invalid JWT configuration.");
+var key = new SymmetricSecurityKey(secret);
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+{
+    o.MapInboundClaims = false;
+    o.TokenValidationParameters = new() { ValidateIssuerSigningKey = true, IssuerSigningKey = key,
+        ValidateIssuer = true, ValidIssuer = issuer, ValidateAudience = true, ValidAudience = audience,
+        ValidateLifetime = true, ClockSkew = TimeSpan.Zero, ValidAlgorithms = [SecurityAlgorithms.HmacSha256] };
+});
+builder.Services.AddAuthorization();
+builder.Services.AddProblemDetails();
+builder.Services.AddRateLimiter(o => {
+    o.RejectionStatusCode = 429;
+    o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "local",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+});
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(o =>
+{
+    o.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT" });
+});
+var app = builder.Build();
+if (args.Contains("--seed-demo"))
+{
+    if (!app.Environment.IsDevelopment()) throw new InvalidOperationException("Development environment required.");
+    using var scope = app.Services.CreateScope();
+    await DemoUsers.Seed(scope.ServiceProvider, Required("Demo:PasswordA"), Required("Demo:PasswordB"));
+    return;
+}
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+if (app.Environment.IsDevelopment()) { app.UseSwagger(); app.UseSwaggerUI(); }
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+app.Use(async (ctx, next) => {
+    try { await next(); }
+    catch (RuleException ex) { await Results.Problem(statusCode: ex.Status, title: ex.Message).ExecuteAsync(ctx); }
+});
+app.MapPost("/auth/login", async (LoginRequest request, SwapDb db, IPasswordHasher<User> hasher) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Email) || request.Email.Length > 150 ||
+        string.IsNullOrEmpty(request.Password) || request.Password.Length > 512)
+        return Results.BadRequest();
+    var email = request.Email.Trim();
+    var user = await db.Set<User>().AsNoTracking().SingleOrDefaultAsync(u => u.Email == email && u.IsActive);
+    if (user == null || hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
+        return Results.Unauthorized();
+    var jwt = new JwtSecurityToken(issuer, audience, [new Claim("sub", user.Id.ToString())],
+        expires: DateTime.UtcNow.AddMinutes(minutes), signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
+    return Results.Ok(new SessionDto(new JwtSecurityTokenHandler().WriteToken(jwt), user.Id));
+}).RequireRateLimiting("login").Produces<SessionDto>().ProducesProblem(401);
+static uint Actor(ClaimsPrincipal user) => uint.TryParse(user.FindFirstValue("sub"), out var id) && id > 0
+    ? id : throw new RuleException(401, "Invalid identity.");
+var api = app.MapGroup("").RequireAuthorization();
+api.MapGet("/copies", (IExchangeService service, ClaimsPrincipal user, string? scope, string? q, int? page, int? pageSize) =>
+    service.Copies(Actor(user), scope ?? "others", q, page ?? 1, pageSize ?? 20));
+api.MapGet("/copies/{id:long}", (uint id, IExchangeService service) => service.Copy(id));
+api.MapPost("/exchanges", async (Proposal request, ClaimsPrincipal user, IExchangeService service) =>
+    Results.Json(await service.Propose(Actor(user), request), statusCode: 201)).Produces<CreatedExchange>(201);
+api.MapGet("/exchanges", (IExchangeService service, ClaimsPrincipal user, string? tab, int? page, int? pageSize) =>
+    service.List(Actor(user), tab ?? "pending", page ?? 1, pageSize ?? 20));
+api.MapPost("/exchanges/{id:long}/accept", async (uint id, IExchangeService service, ClaimsPrincipal user) => {
+    await service.Accept(Actor(user), id);
+    return Results.NoContent();
+});
+await app.RunAsync();

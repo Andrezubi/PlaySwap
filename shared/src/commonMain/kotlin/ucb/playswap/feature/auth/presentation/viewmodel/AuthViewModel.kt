@@ -2,53 +2,29 @@ package ucb.playswap.feature.auth.presentation.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import ucb.playswap.core.network.*
 import ucb.playswap.feature.auth.domain.repository.AuthRepository
 
-class AuthViewModel(
-    private val authRepository: AuthRepository
-) : ViewModel() {
+class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
+    private val mutable = MutableStateFlow(AuthState())
+    val state = mutable.asStateFlow()
+    private val loggedIn = MutableSharedFlow<Unit>()
+    val success = loggedIn.asSharedFlow()
 
-    private val _state = MutableStateFlow(AuthState())
-    val state = _state.asStateFlow()
-
-    private val _effect = MutableSharedFlow<AuthEffect>()
-    val effect = _effect.asSharedFlow()
-
-    fun emitEvent(event: AuthEvent) {
-        when (event) {
-            is AuthEvent.OnLogin -> login(event.email, event.pass)
-            is AuthEvent.OnRegister -> register(event.username, event.email, event.pass)
-            AuthEvent.OnNavigateToHome -> {}
-        }
-    }
-
-    private fun login(email: String, pass: String) {
+    fun emitEvent(event: AuthEvent.OnLogin) {
+        if (state.value.isLoading) return
+        mutable.value = AuthState(isLoading = true)
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, error = null) }
-            val result = authRepository.login(email, pass)
-            if (result.isSuccess) {
-                _state.update { it.copy(isLoading = false, isAuthenticated = true) }
-            } else {
-                _state.update { it.copy(isLoading = false, error = "Error al iniciar sesión") }
-            }
-        }
-    }
-
-    private fun register(username: String, email: String, pass: String) {
-        viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, error = null) }
-            val result = authRepository.register(username, email, pass)
-            if (result.isSuccess) {
-                _state.update { it.copy(isLoading = false, isAuthenticated = true) }
-            } else {
-                _state.update { it.copy(isLoading = false, error = "Error en registro") }
-            }
+            try {
+                if (event.email.isBlank() || event.pass.isBlank()) throw ApiFailure(Failure.Validation)
+                repository.login(event.email, event.pass)
+                mutable.value = AuthState()
+                loggedIn.emit(Unit)
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { mutable.value = AuthState(error = (e as? ApiFailure)?.reason ?: Failure.Server) }
         }
     }
 }

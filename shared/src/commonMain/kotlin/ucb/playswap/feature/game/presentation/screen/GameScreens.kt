@@ -1,5 +1,10 @@
 package ucb.playswap.feature.game.presentation.screen
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.viewmodel.koinViewModel
+import org.jetbrains.compose.resources.stringResource
+import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangeViewModel
+import ucb.playswap.feature.exchange.presentation.component.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,11 +38,14 @@ fun MatchDetailScreen(
     onRequestSwap: () -> Unit,
     onNavigateChat: () -> Unit
 ) {
+    val vm = koinViewModel<ExchangeViewModel>()
+    val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(gameId) { vm.loadForm(gameId.toLong()) }
     Scaffold(
         topBar = {
             Box(modifier = Modifier.statusBarsPadding()) {
                 TopAppBar(
-                    title = { Text("Comparación de biblioteca", color = Color.White, fontWeight = FontWeight.Bold) },
+                    title = { Text(stringResource(Res.string.detail), color = Color.White, fontWeight = FontWeight.Bold) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             BackIcon(modifier = Modifier.size(20.dp), color = Color.White)
@@ -55,92 +63,35 @@ fun MatchDetailScreen(
         containerColor = Color(0xFF0B0B0F)
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding).navigationBarsPadding().padding(20.dp)) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF121218))
-            ) {
-                Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(Res.drawable.sofia_avatar),
-                        contentDescription = "Sofía Avatar",
-                        modifier = Modifier.size(50.dp).clip(CircleShape),
-                        contentScale = ContentScale.Crop
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Sofía Valenzuela", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Text("Activa ahora en Queru Queru", fontSize = 12.sp, color = Color(0xFFA3A3C2))
+            LoadStatus(state) { vm.loadForm(gameId.toLong()) }
+            state.target?.let { target ->
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                    Text(target.ownerName, Modifier.padding(16.dp), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(24.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(Res.string.yours), color = MaterialTheme.colorScheme.secondary)
+                        if (state.copies.isEmpty()) Text(stringResource(Res.string.empty_copies))
+                        state.copies.firstOrNull()?.let { Cover(it.title); Text(it.title) }
                     }
-                    Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF00D9A6).copy(alpha = 0.2f)) {
-                        Text("100%", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontWeight = FontWeight.Bold, color = Color(0xFF00D9A6))
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(Res.string.theirs, target.ownerName))
+                        Cover(target.title)
+                        Text(target.title)
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("TÚ TIENES", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00D9A6), letterSpacing = 1.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121218)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00D9A6))) {
-                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Image(painter = painterResource(Res.drawable.god_of_war), contentDescription = "God of War", modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text("God of War Ragnarok", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                    }
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("SOFÍA TIENE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFA3A3C2), letterSpacing = 1.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121218)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00D9A6))) {
-                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Image(painter = painterResource(Res.drawable.elden_ring), contentDescription = "Elden Ring", modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text("Elden Ring", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("TÚ BUSCAS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8B5CF6), letterSpacing = 1.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121218)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8B5CF6))) {
-                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Image(painter = painterResource(Res.drawable.elden_ring), contentDescription = "Elden Ring", modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text("Elden Ring", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                    }
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("SOFÍA BUSCA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFA3A3C2), letterSpacing = 1.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121218)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8B5CF6))) {
-                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Image(painter = painterResource(Res.drawable.god_of_war), contentDescription = "God of War", modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text("God of War Ragnarok", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                    }
-                }
-            }
-
             Spacer(modifier = Modifier.weight(1f))
 
             val gradientBrush = Brush.horizontalGradient(listOf(Color(0xFF00D9A6), Color(0xFF8B5CF6)))
             Button(
                 onClick = onRequestSwap,
+                enabled = state.target != null && !state.busy && state.copies.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(gradientBrush),
                 colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
             ) {
-                Text("Solicitar intercambio", fontWeight = FontWeight.Bold, color = Color.White)
+                Text(stringResource(Res.string.request), fontWeight = FontWeight.Bold, color = Color.White)
             }
             Spacer(modifier = Modifier.height(12.dp))
             OutlinedButton(
@@ -149,7 +100,7 @@ fun MatchDetailScreen(
                 shape = RoundedCornerShape(26.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF282834))
             ) {
-                Text("Enviar mensaje", fontWeight = FontWeight.Bold, color = Color.White)
+                Text(stringResource(Res.string.chat), fontWeight = FontWeight.Bold, color = Color.White)
             }
         }
     }

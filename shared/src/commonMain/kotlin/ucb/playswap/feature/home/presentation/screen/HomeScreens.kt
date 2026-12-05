@@ -1,5 +1,10 @@
 package ucb.playswap.feature.home.presentation.screen
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.viewmodel.koinViewModel
+import org.jetbrains.compose.resources.stringResource
+import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangeViewModel
+import ucb.playswap.feature.exchange.presentation.component.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,20 +38,9 @@ fun HomeFeedScreen(
     onNavigateToExchanges: () -> Unit,
     onNavigateToProfile: () -> Unit
 ) {
-    val matches = remember {
-        listOf(
-            MatchItem(
-                "1", "Sofía Valenzuela", "Queru Queru · a 2.3 km", "100% Compatible",
-                listOf(Res.drawable.elden_ring, Res.drawable.mario_odyssey, Res.drawable.spiderman2),
-                "PS5", "¡Ella busca lo que tú tienes!", Res.drawable.sofia_avatar
-            ),
-            MatchItem(
-                "2", "Andrés Rocha", "Cala Cala · a 4.1 km", "75% Compatible",
-                listOf(Res.drawable.tlou2, Res.drawable.ghost_tsushima),
-                "PS4", "", Res.drawable.andres_avatar
-            )
-        )
-    }
+    val vm = koinViewModel<ExchangeViewModel>()
+    val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(vm) { vm.catalog("") }
 
     Scaffold(
         topBar = {
@@ -68,8 +62,8 @@ fun HomeFeedScreen(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text("Hola de nuevo,", fontSize = 13.sp, color = Color(0xFFA3A3C2))
-                            Text("Mateo", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(stringResource(Res.string.greeting), fontSize = 13.sp, color = Color(0xFFA3A3C2))
+                            Text("PlaySwap", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
                     Box(
@@ -103,112 +97,36 @@ fun HomeFeedScreen(
         ) {
             item {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text("Coincidencias cercanas", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(stringResource(Res.string.catalog), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Spacer(modifier = Modifier.height(4.dp))
-                Text("Encontrados en Cochabamba basándonos en tu biblioteca", fontSize = 13.sp, color = Color(0xFFA3A3C2))
+                Text(stringResource(Res.string.catalog_sub), fontSize = 13.sp, color = Color(0xFFA3A3C2))
                 Spacer(modifier = Modifier.height(8.dp))
             }
-            items(matches) { match ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable { onNavigateToDetail(match.id) },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF121218)),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00D9A6).copy(alpha = 0.5f))
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Image(
-                                    painter = painterResource(match.avatarResource),
-                                    contentDescription = match.name,
-                                    modifier = Modifier.size(40.dp).clip(CircleShape),
-                                    contentScale = ContentScale.Crop
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column {
-                                    Text(match.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                    Text(match.location, fontSize = 12.sp, color = Color(0xFFA3A3C2))
-                                }
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF00D9A6).copy(alpha = 0.15f)
-                            ) {
-                                Text(
-                                    match.compatibility,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF00D9A6)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Text("TIENE DISPONIBLE:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFA3A3C2), letterSpacing = 1.sp)
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            match.gameCovers.forEach { coverRes ->
-                                Image(
-                                    painter = painterResource(coverRes),
-                                    contentDescription = "Game Cover",
-                                    modifier = Modifier.width(76.dp).height(100.dp).clip(RoundedCornerShape(10.dp)),
-                                    contentScale = ContentScale.Crop
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .width(60.dp)
-                                    .height(100.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0xFF1C1C24)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("+4", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = Color(0xFF282834)
-                            ) {
-                                Text(match.console, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8B5CF6))
-                            }
-                            if (match.footerText.isNotEmpty()) {
-                                Text(match.footerText, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00D9A6))
-                            }
-                        }
-                    }
-                }
+            item {
+                LoadStatus(state) { vm.catalog("") }
+                if (!state.busy && state.error == null && state.copies.isEmpty()) Text(stringResource(Res.string.empty_copies))
+            }
+            items(state.copies, key = { it.id }) { copy ->
+                CatalogCard(copy) { onNavigateToDetail(copy.id.toString()) }
             }
         }
     }
 }
 
-data class MatchItem(
-    val id: String,
-    val name: String,
-    val location: String,
-    val compatibility: String,
-    val gameCovers: List<DrawableResource>,
-    val console: String,
-    val footerText: String,
-    val avatarResource: DrawableResource
-)
+@Composable
+private fun CatalogCard(copy: ucb.playswap.feature.exchange.domain.model.Copy, open: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = open), shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Cover(copy.title, Modifier.size(60.dp))
+            Column(Modifier.padding(start = 14.dp)) {
+                Text(copy.title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.owner, copy.ownerName), fontSize = 13.sp)
+                Text(copy.console, color = MaterialTheme.colorScheme.secondary, fontSize = 11.sp)
+            }
+        }
+    }
+}
 
 @Composable
 fun PlaySwapBottomNav(
@@ -258,6 +176,9 @@ fun SearchScreen(
     onNavigateToProfile: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
+    val vm = koinViewModel<ExchangeViewModel>()
+    val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(query) { vm.catalog(query) }
     val filters = listOf("PS5", "PS4", "Xbox", "Switch", "1 km", "5 km", "10 km")
     var selectedFilter by remember { mutableStateOf("PS5") }
 
@@ -267,7 +188,7 @@ fun SearchScreen(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Buscar juegos o gamers...", color = Color(0xFFA3A3C2)) },
+                    placeholder = { Text(stringResource(Res.string.search_hint), color = Color(0xFFA3A3C2)) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -313,35 +234,14 @@ fun SearchScreen(
         },
         containerColor = Color(0xFF0B0B0F)
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
-            Text("RESULTADOS EN COCHABAMBA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFA3A3C2), letterSpacing = 1.sp)
-            Spacer(modifier = Modifier.height(12.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth().clickable { onNavigateToDetail("hogwarts") },
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF121218))
-            ) {
-                Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(Res.drawable.hogwarts_legacy),
-                        contentDescription = "Hogwarts Legacy",
-                        modifier = Modifier.size(60.dp).clip(RoundedCornerShape(8.dp)),
-                        contentScale = ContentScale.Crop
-                    )
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column {
-                        Text("Hogwarts Legacy", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Text("Disponible con Lucas G.", fontSize = 13.sp, color = Color(0xFFA3A3C2))
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(shape = RoundedCornerShape(4.dp), color = Color(0xFF282834)) {
-                                Text("PS5", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00D9A6))
-                            }
-                            Text("A 1.5 km (América Este)", fontSize = 11.sp, color = Color(0xFFA3A3C2))
-                        }
-                    }
-                }
+        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Text(stringResource(Res.string.results), fontSize = 11.sp)
+                LoadStatus(state) { vm.catalog(query) }
+                if (!state.busy && state.error == null && state.copies.isEmpty()) Text(stringResource(Res.string.empty_copies))
             }
+            items(state.copies, key = { it.id }) { copy -> CatalogCard(copy) { onNavigateToDetail(copy.id.toString()) } }
         }
     }
 }

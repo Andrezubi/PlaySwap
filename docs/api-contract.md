@@ -1,0 +1,16 @@
+# Contrato REST del primer hito
+
+JSON en camelCase. Los identificadores son enteros positivos sin signo. Fechas ISO 8601 en UTC. Todas las rutas salvo login requieren `Authorization: Bearer <JWT>`. El usuario actual proviene del token. Las listas aceptan `page` desde 1 y `pageSize` de 1 a 50 (20 por defecto), y devuelven `{items,page,pageSize,totalCount}` con orden estable por ID.
+
+| Método y ruta | Entrada | Respuesta |
+|---|---|---|
+| POST /auth/login | email, password | 200 {token,userId} |
+| GET /copies | scope=mine u others (por defecto), q opcional | 200 página de copias disponibles con id, ownerId, ownerName, gameId, title, console |
+| GET /copies/{id} | ID de la copia | 200 copia disponible |
+| POST /exchanges | receiverUserId, offeredCopyIds[], requestedCopyIds[], startDate?, dueDate?, message? | 201 {id} tras persistir propuesta, copias, conversación y notificación |
+| GET /exchanges | tab=pending, active o history | 200 página con id, status, proposerUserId, receiverUserId, counterpart, offeredTitles, requestedTitles, startDate, dueDate, canAccept |
+| POST /exchanges/{id}/accept | sin cuerpo | 204 tras reservar todas las copias y notificar al proponente |
+
+La propuesta debe incluir al menos una copia disponible de cada participante y ninguna repetida. El receptor debe ser distinto del proponente. Si hay dos fechas, la duración está entre cero y 90 días inclusive. Solo el receptor puede aceptar una propuesta pendiente. Un conflicto de reserva revierte toda la transacción. Los terceros reciben 404.
+
+Errores Problem Details con status y title. 400 para validación, 401 para autenticación, 403 para rol de participante incorrecto, 404 para recursos inexistentes o ajenos, 409 para disponibilidad o estado y 429 para exceso de intentos.
