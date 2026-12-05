@@ -1,0 +1,382 @@
+CREATE DATABASE IF NOT EXISTS SwapPlayDB
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci;
+
+USE SwapPlayDB;
+
+-- =========================================
+-- 1. USER
+-- =========================================
+
+CREATE TABLE `User` (
+    Id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    Username VARCHAR(30) NOT NULL UNIQUE,
+    Name VARCHAR(60) NOT NULL,
+    Lastname VARCHAR(60) NOT NULL,
+    Email VARCHAR(150) NOT NULL UNIQUE,
+    PasswordHash VARCHAR(255) NOT NULL,
+    Latitude DECIMAL(10,7) NULL,
+    Longitude DECIMAL(10,7) NULL,
+    Rating DECIMAL(3,2) NOT NULL DEFAULT 0.00,
+    Biography VARCHAR(500) NULL,
+    Picture VARCHAR(500) NULL,
+    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    IsActive BOOLEAN NOT NULL DEFAULT TRUE,
+
+    CONSTRAINT chk_user_rating
+        CHECK (Rating BETWEEN 0 AND 5),
+
+    CONSTRAINT chk_user_latitude
+        CHECK (Latitude IS NULL OR Latitude BETWEEN -90 AND 90),
+
+    CONSTRAINT chk_user_longitude
+        CHECK (Longitude IS NULL OR Longitude BETWEEN -180 AND 180)
+) ENGINE=InnoDB;
+
+
+-- =========================================
+-- 2. CONSOLE
+-- =========================================
+
+CREATE TABLE Console (
+    Id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    Name VARCHAR(100) NOT NULL UNIQUE,
+    Manufacturer VARCHAR(100) NOT NULL,
+    Generation VARCHAR(50) NULL,
+    Description VARCHAR(500) NULL,
+    Picture VARCHAR(500) NULL,
+    ReleaseYear SMALLINT UNSIGNED NULL
+) ENGINE=InnoDB;
+
+
+-- =========================================
+-- 3. GAME
+-- =========================================
+
+CREATE TABLE Game (
+    Id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    Name VARCHAR(150) NOT NULL,
+    Description TEXT NULL,
+    Picture VARCHAR(500) NULL,
+    ReleaseDate DATE NULL,
+    Publisher VARCHAR(150) NULL,
+    Developer VARCHAR(150) NULL,
+    AgeRating VARCHAR(30) NULL,
+    MaxPlayers SMALLINT UNSIGNED NULL,
+    IsMultiplayer BOOLEAN NOT NULL DEFAULT FALSE,
+
+    INDEX idx_game_name (Name)
+) ENGINE=InnoDB;
+
+
+-- =========================================
+-- 4. GAME CONSOLE COMPATIBILITY
+-- =========================================
+
+CREATE TABLE GameConsoleCompatibility (
+    GameId INT UNSIGNED NOT NULL,
+    ConsoleId INT UNSIGNED NOT NULL,
+    CompatibilityType VARCHAR(50) NOT NULL DEFAULT 'Native',
+    -- tipo de compatibilidad es si es original o si es backward(puedes jugar el legends arceus en la switch 2 )
+    Notes VARCHAR(500) NULL,
+
+    PRIMARY KEY (GameId, ConsoleId),
+
+    CONSTRAINT fk_compatibility_game
+        FOREIGN KEY (GameId)
+        REFERENCES Game(Id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_compatibility_console
+        FOREIGN KEY (ConsoleId)
+        REFERENCES Console(Id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+
+-- =========================================
+-- 5. USER CONSOLES
+-- =========================================
+
+CREATE TABLE UserConsoles (
+    UserId INT UNSIGNED NOT NULL,
+    ConsoleId INT UNSIGNED NOT NULL,
+    IsPrimary BOOLEAN NOT NULL DEFAULT FALSE,
+    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (UserId, ConsoleId),
+
+    CONSTRAINT fk_userconsoles_user
+        FOREIGN KEY (UserId)
+        REFERENCES `User`(Id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_userconsoles_console
+        FOREIGN KEY (ConsoleId)
+        REFERENCES Console(Id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+
+-- =========================================
+-- 6. GAME COPY
+-- =========================================
+
+CREATE TABLE GameCopy (
+    Id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    UserId INT UNSIGNED NOT NULL,
+    GameId INT UNSIGNED NOT NULL,
+    ConsoleId INT UNSIGNED NOT NULL,
+    EditionName VARCHAR(100) NULL,
+    `Condition` VARCHAR(30) NOT NULL DEFAULT 'Good',
+    Description VARCHAR(500) NULL,
+    Picture VARCHAR(500) NULL,
+    ListingStatus VARCHAR(30) NOT NULL DEFAULT 'Available',
+    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UpdatedAt DATETIME NULL ON UPDATE CURRENT_TIMESTAMP,
+
+    -- Allows ExchangeItems to verify copy ownership.
+    UNIQUE KEY uq_gamecopy_id_user (Id, UserId),
+
+    INDEX idx_gamecopy_user (UserId),
+    INDEX idx_gamecopy_game_console (GameId, ConsoleId),
+    INDEX idx_gamecopy_status (ListingStatus),
+
+    CONSTRAINT fk_gamecopy_user
+        FOREIGN KEY (UserId)
+        REFERENCES `User`(Id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_gamecopy_compatibility
+        FOREIGN KEY (GameId, ConsoleId)
+        REFERENCES GameConsoleCompatibility(GameId, ConsoleId),
+
+    CONSTRAINT chk_gamecopy_condition
+        CHECK (`Condition` IN ('Excellent', 'Good', 'Fair', 'Poor')),
+
+    CONSTRAINT chk_gamecopy_status
+        CHECK (ListingStatus IN ('Available', 'Reserved', 'Exchanged', 'Inactive'))
+) ENGINE=InnoDB;
+
+
+-- =========================================
+-- 7. USER WISHLIST
+-- =========================================
+
+CREATE TABLE UserWishlist (
+    Id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    UserId INT UNSIGNED NOT NULL,
+    GameId INT UNSIGNED NOT NULL,
+    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uq_wishlist_user_game (UserId, GameId),
+
+    CONSTRAINT fk_wishlist_user
+        FOREIGN KEY (UserId)
+        REFERENCES `User`(Id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_wishlist_game
+        FOREIGN KEY (GameId)
+        REFERENCES Game(Id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+
+-- =========================================
+-- 8. EXCHANGE
+-- =========================================
+
+CREATE TABLE `Exchange` (
+    Id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    ProposerUserId INT UNSIGNED NOT NULL,
+    ReceiverUserId INT UNSIGNED NOT NULL,
+    Status VARCHAR(30) NOT NULL DEFAULT 'Pending',
+    Message VARCHAR(500) NULL,
+    StartDate DATETIME NULL,
+    DueDate DATETIME NULL,
+    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UpdatedAt DATETIME NULL ON UPDATE CURRENT_TIMESTAMP,
+    CompletedAt DATETIME NULL,
+
+    INDEX idx_exchange_proposer (ProposerUserId),
+    INDEX idx_exchange_receiver (ReceiverUserId),
+    INDEX idx_exchange_status (Status),
+
+    CONSTRAINT fk_exchange_proposer
+        FOREIGN KEY (ProposerUserId)
+        REFERENCES `User`(Id),
+
+    CONSTRAINT fk_exchange_receiver
+        FOREIGN KEY (ReceiverUserId)
+        REFERENCES `User`(Id),
+
+    CONSTRAINT chk_exchange_different_users
+        CHECK (ProposerUserId <> ReceiverUserId),
+
+    CONSTRAINT chk_exchange_status
+        CHECK (Status IN (
+            'Pending',
+            'Accepted',
+            'Rejected',
+            'Cancelled',
+            'Completed'
+        ))
+) ENGINE=InnoDB;
+
+
+-- =========================================
+-- 9. EXCHANGE ITEMS
+-- =========================================
+
+CREATE TABLE ExchangeItems (
+    Id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    ExchangeId INT UNSIGNED NOT NULL,
+    GameCopyId INT UNSIGNED NOT NULL,
+    OfferedByUserId INT UNSIGNED NOT NULL,
+
+    -- A physical copy can only appear once
+    -- in a particular exchange.
+    UNIQUE KEY uq_exchange_gamecopy (ExchangeId, GameCopyId),
+
+    -- Verify that the user offering the copy
+    -- is actually its owner.
+    CONSTRAINT fk_exchangeitems_gamecopy_owner
+        FOREIGN KEY (GameCopyId, OfferedByUserId)
+        REFERENCES GameCopy(Id, UserId),
+
+    CONSTRAINT fk_exchangeitems_exchange
+        FOREIGN KEY (ExchangeId)
+        REFERENCES `Exchange`(Id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_exchangeitems_user
+        FOREIGN KEY (OfferedByUserId)
+        REFERENCES `User`(Id),
+
+    INDEX idx_exchangeitems_gamecopy (GameCopyId)
+) ENGINE=InnoDB;
+
+
+-- =========================================
+-- 10. REVIEW
+-- =========================================
+
+CREATE TABLE Review (
+    Id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    ExchangeId INT UNSIGNED NOT NULL,
+    ReviewerUserId INT UNSIGNED NOT NULL,
+    ReviewedUserId INT UNSIGNED NOT NULL,
+    Rating TINYINT UNSIGNED NOT NULL,
+    Comment VARCHAR(500) NULL,
+    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    -- One review per user per exchange.
+    UNIQUE KEY uq_review_exchange_reviewer
+        (ExchangeId, ReviewerUserId),
+
+    INDEX idx_review_reviewed_user (ReviewedUserId),
+
+    CONSTRAINT fk_review_exchange
+        FOREIGN KEY (ExchangeId)
+        REFERENCES `Exchange`(Id),
+
+    CONSTRAINT fk_review_reviewer
+        FOREIGN KEY (ReviewerUserId)
+        REFERENCES `User`(Id),
+
+    CONSTRAINT fk_review_reviewed
+        FOREIGN KEY (ReviewedUserId)
+        REFERENCES `User`(Id),
+
+    CONSTRAINT chk_review_rating
+        CHECK (Rating BETWEEN 1 AND 5),
+
+    CONSTRAINT chk_review_different_users
+        CHECK (ReviewerUserId <> ReviewedUserId)
+) ENGINE=InnoDB;
+
+
+-- =========================================
+-- 11. CONVERSATION
+-- =========================================
+
+CREATE TABLE Conversation (
+    Id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    Participant1UserId INT UNSIGNED NOT NULL,
+    Participant2UserId INT UNSIGNED NOT NULL,
+    ExchangeId INT UNSIGNED NULL,
+    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    -- One conversation per exchange, if linked.
+    UNIQUE KEY uq_conversation_exchange (ExchangeId),
+
+    INDEX idx_conversation_participant1 (Participant1UserId),
+    INDEX idx_conversation_participant2 (Participant2UserId),
+
+    CONSTRAINT fk_conversation_user1
+        FOREIGN KEY (Participant1UserId)
+        REFERENCES `User`(Id),
+
+    CONSTRAINT fk_conversation_user2
+        FOREIGN KEY (Participant2UserId)
+        REFERENCES `User`(Id),
+
+    CONSTRAINT fk_conversation_exchange
+        FOREIGN KEY (ExchangeId)
+        REFERENCES `Exchange`(Id)
+        ON DELETE SET NULL,
+
+    CONSTRAINT chk_conversation_different_users
+        CHECK (Participant1UserId <> Participant2UserId)
+) ENGINE=InnoDB;
+
+
+-- =========================================
+-- 12. MESSAGE
+-- =========================================
+
+CREATE TABLE Message (
+    Id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    ConversationId INT UNSIGNED NOT NULL,
+    SenderUserId INT UNSIGNED NOT NULL,
+    Content TEXT NOT NULL,
+    SentAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    IsRead BOOLEAN NOT NULL DEFAULT FALSE,
+
+    INDEX idx_message_conversation_date
+        (ConversationId, SentAt),
+
+    CONSTRAINT fk_message_conversation
+        FOREIGN KEY (ConversationId)
+        REFERENCES Conversation(Id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_message_sender
+        FOREIGN KEY (SenderUserId)
+        REFERENCES `User`(Id)
+) ENGINE=InnoDB;
+
+
+-- =========================================
+-- 13. NOTIFICATION
+-- =========================================
+
+CREATE TABLE Notification (
+    Id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    UserId INT UNSIGNED NOT NULL,
+    Title VARCHAR(150) NOT NULL,
+    Message VARCHAR(500) NOT NULL,
+    Type VARCHAR(50) NOT NULL,
+    ReferenceId INT UNSIGNED NULL,
+    IsRead BOOLEAN NOT NULL DEFAULT FALSE,
+    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    INDEX idx_notification_user_read_date
+        (UserId, IsRead, CreatedAt),
+
+    CONSTRAINT fk_notification_user
+        FOREIGN KEY (UserId)
+        REFERENCES `User`(Id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB;
