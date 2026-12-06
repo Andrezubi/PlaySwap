@@ -76,6 +76,15 @@ class ExchangeViewModelTest {
         assertEquals(CompiledConfig.defaults, vm.state.value.parameters)
     }
 
+    @Test fun onlyAcceptedDatedRowsShowTimeRemaining() {
+        val now = kotlin.time.Instant.parse("2026-12-06T12:00:00Z")
+        val row = ExchangeRow(1, "Accepted", "B", listOf("A"), listOf("B"), false, "2026-12-07T12:00:01Z")
+        assertEquals(2, row.remainingDays(now))
+        assertEquals(-1, row.copy(dueDate = "2026-12-06T11:59:59Z").remainingDays(now))
+        assertNull(row.copy(status = "Pending").remainingDays(now))
+        assertNull(row.copy(dueDate = null).remainingDays(now))
+    }
+
     @Test fun proposalRequiresDistinctCopiesFromBothSidesAndValidDuration() {
         val proposal = Proposal(2, listOf(1), listOf(2), 14)
         assertTrue(proposal.valid())

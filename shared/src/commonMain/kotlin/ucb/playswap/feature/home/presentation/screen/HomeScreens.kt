@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -72,7 +73,7 @@ fun HomeFeedScreen(
                     val notificationsLabel = stringResource(Res.string.inbox_title)
                     IconButton(
                         onClick = onNavigateToNotifications,
-                        modifier = Modifier.size(40.dp).clip(CircleShape)
+                        modifier = Modifier.testTag("home.inbox").size(40.dp).clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .semantics { contentDescription = notificationsLabel }
                     ) {
@@ -161,6 +162,7 @@ fun PlaySwapBottomNav(
 
         items.forEachIndexed { index, item ->
             NavigationBarItem(
+                modifier = Modifier.testTag("nav.$index"),
                 selected = currentTab == index,
                 onClick = { onTabSelected(index) },
                 icon = {

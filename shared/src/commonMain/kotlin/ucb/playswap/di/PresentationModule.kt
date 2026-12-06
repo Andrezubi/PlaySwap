@@ -6,7 +6,12 @@ import org.koin.dsl.module
 import ucb.playswap.feature.auth.presentation.viewmodel.AuthViewModel
 import ucb.playswap.feature.notification.presentation.NotificationViewModel
 
+import ucb.playswap.feature.profile.presentation.viewmodel.PreferencesViewModel
+import ucb.playswap.feature.profile.presentation.viewmodel.ProfileViewModel
+
 val presentationModule = module {
+    viewModelOf(::PreferencesViewModel)
+    viewModelOf(::ProfileViewModel)
     viewModelOf(::AuthViewModel)
     viewModelOf(::ExchangeViewModel)
     viewModelOf(::NotificationViewModel)

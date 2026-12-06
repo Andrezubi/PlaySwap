@@ -34,10 +34,12 @@ private val playSwapLight = lightColorScheme(
 
 @Composable
 fun PlaySwapTheme(
+    language: String? = null,
+    dark: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) PlaySwapFigmaColorPalette else playSwapLight,
-        content = content
-    )
+    val colors = if (dark) PlaySwapFigmaColorPalette else playSwapLight
+    MaterialTheme(colorScheme = colors) {
+        if (language == null) content() else AppLanguage(language, content)
+    }
 }

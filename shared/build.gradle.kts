@@ -48,7 +48,6 @@ kotlin {
             implementation(libs.firebase.config)
             implementation(libs.coroutines.play.services)
             implementation(libs.ktor.client.okhttp)
-            implementation("androidx.datastore:datastore-preferences:1.1.7")
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
             implementation(libs.ktor.client.core)
@@ -62,6 +61,7 @@ kotlin {
             implementation(libs.ktor.client.darwin)
         }
         commonMain.dependencies {
+            implementation("androidx.datastore:datastore-preferences:1.1.7")
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)

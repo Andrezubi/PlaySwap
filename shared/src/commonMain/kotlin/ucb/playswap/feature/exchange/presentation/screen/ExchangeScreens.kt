@@ -8,7 +8,6 @@ import ucb.playswap.feature.exchange.presentation.component.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import kotlin.time.Clock
-import kotlin.time.Instant
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.Image
@@ -65,7 +64,7 @@ fun RequestFormScreen(
         topBar = {
             Box(modifier = Modifier.statusBarsPadding()) {
                 TopAppBar(
-                    title = { Text(stringResource(Res.string.request), color = Color.White, fontWeight = FontWeight.Bold) },
+                    title = { Text(stringResource(Res.string.request), color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             BackIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
@@ -77,7 +76,7 @@ fun RequestFormScreen(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).navigationBarsPadding().padding(20.dp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(padding).navigationBarsPadding().padding(ScreenPadding)) {
             LoadStatus(state) { viewModel.loadForm(gameId.toLong()) }
             Text(stringResource(Res.string.terms, state.target?.ownerName.orEmpty()), fontSize = 13.sp)
             Spacer(Modifier.height(24.dp))
@@ -110,15 +109,8 @@ fun RequestFormScreen(
                 }
             }
             Spacer(modifier = Modifier.weight(1f))
-            val gradientBrush = Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.primary))
-            Button(
-                onClick = viewModel::submit,
-                enabled = state.target != null && !state.busy && state.offered.isNotEmpty(),
-                modifier = Modifier.testTag("proposal.submit").fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(gradientBrush),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
-            ) {
-                Text(stringResource(Res.string.submit), fontWeight = FontWeight.Bold, color = Color.White)
-            }
+            PlaySwapAction(stringResource(Res.string.submit), viewModel::submit, Modifier.testTag("proposal.submit"),
+                enabled = state.target != null && !state.busy && state.offered.isNotEmpty())
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedButton(
                 onClick = onBack,
@@ -154,7 +146,7 @@ fun RequestSentScreen(
                 }
             }
             Spacer(modifier = Modifier.height(28.dp))
-            Text(stringResource(Res.string.sent), modifier = Modifier.testTag("proposal.confirmation"), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            Text(stringResource(Res.string.sent), modifier = Modifier.testTag("proposal.confirmation"), style = ExchangeHeading, color = MaterialTheme.colorScheme.onBackground)
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 stringResource(Res.string.sent_message),
@@ -164,14 +156,7 @@ fun RequestSentScreen(
                 lineHeight = 20.sp
             )
             Spacer(modifier = Modifier.height(48.dp))
-            val gradientBrush = Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.primary))
-            Button(
-                onClick = onNavigateHome,
-                modifier = Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(gradientBrush),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
-            ) {
-                Text(stringResource(Res.string.home), fontWeight = FontWeight.Bold, color = Color.White)
-            }
+            PlaySwapAction(stringResource(Res.string.home), onNavigateHome)
         }
     }
 }
@@ -193,7 +178,7 @@ fun ExchangesListScreen(
     Scaffold(
         topBar = {
             Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(20.dp)) {
-                Text(stringResource(Res.string.list_title), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                Text(stringResource(Res.string.list_title), style = ExchangeHeading, color = MaterialTheme.colorScheme.onBackground)
                 Text(stringResource(Res.string.list_sub), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(modifier = Modifier.fillMaxWidth()) {
@@ -218,7 +203,7 @@ fun ExchangesListScreen(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
+        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = ScreenPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
                 LoadStatus(state) { vm.list(tabs[selectedTab]) }
@@ -244,10 +229,8 @@ fun ExchangesListScreen(
                                 row.requested.forEach { Cover(it); Text(it) }
                             }
                         }
-                        if (row.status == "Accepted") row.dueDate?.let {
-                            val remaining = Instant.parse(it) - Clock.System.now()
-                            Text(if (remaining.isNegative()) stringResource(Res.string.overdue)
-                                else stringResource(Res.string.remaining, kotlin.math.ceil(remaining.inWholeSeconds / 86400.0).toInt()))
+                        row.remainingDays(Clock.System.now())?.let { days ->
+                            Text(if (days < 0) stringResource(Res.string.overdue) else stringResource(Res.string.remaining, days))
                         }
                         if (row.canAccept) Button(onClick = { vm.accept(row.id) }, enabled = !state.busy) {
                             Text(stringResource(Res.string.accept))

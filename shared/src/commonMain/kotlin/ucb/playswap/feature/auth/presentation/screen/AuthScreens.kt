@@ -12,8 +12,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
-import ucb.playswap.feature.exchange.presentation.component.FailureText
+import ucb.playswap.core.theme.FailureText
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -63,7 +64,7 @@ fun SplashScreen(
             modifier = Modifier.fillMaxSize().padding(bottom = 32.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
-            Text("Versión 1.0.4 · Cochabamba", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.version_city), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -118,7 +119,7 @@ fun WelcomeScreen(
                 ) {
                     Image(
                         painter = painterResource(Res.drawable.welcome_illustration),
-                        contentDescription = "Welcome Illustration",
+                        contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
@@ -166,7 +167,7 @@ fun WelcomeScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Row(
-                    modifier = Modifier.clickable { onNavigateToLogin() },
+                    modifier = Modifier.testTag("welcome.login").clickable { onNavigateToLogin() },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(stringResource(Res.string.has_account), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -235,7 +236,7 @@ fun LoginScreen(
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.testTag("login.email").fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.secondary,
@@ -253,7 +254,7 @@ fun LoginScreen(
                     value = pass,
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     onValueChange = { pass = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.testTag("login.password").fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.secondary,
@@ -274,7 +275,7 @@ fun LoginScreen(
                 Button(
                     enabled = !state.isLoading,
                     onClick = { viewModel.emitEvent(AuthEvent.OnLogin(email, pass)) },
-                    modifier = Modifier
+                    modifier = Modifier.testTag("login.submit")
                         .fillMaxWidth()
                         .height(54.dp)
                         .clip(RoundedCornerShape(28.dp))

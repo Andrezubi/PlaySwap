@@ -1,5 +1,8 @@
 package ucb.playswap.feature.exchange.domain.model
 
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
+
 const val MAX_EXCHANGE_DAYS = 90
 
 data class Copy(val id: Long, val ownerId: Long, val ownerName: String, val title: String, val console: String)
@@ -12,4 +15,11 @@ data class Proposal(val receiverId: Long, val offered: List<Long>, val requested
     }
 }
 data class ExchangeRow(val id: Long, val status: String, val counterpart: String, val offered: List<String>,
-    val requested: List<String>, val canAccept: Boolean, val dueDate: String?)
+    val requested: List<String>, val canAccept: Boolean, val dueDate: String?) {
+    fun remainingDays(now: Instant): Int? {
+        if (status != "Accepted" || dueDate == null) return null
+        val remaining = Instant.parse(dueDate) - now
+        if (remaining.isNegative()) return -1
+        return kotlin.math.ceil(remaining / 1.days).toInt()
+    }
+}

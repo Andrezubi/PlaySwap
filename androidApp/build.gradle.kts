@@ -19,6 +19,7 @@ dependencies {
     implementation(libs.firebase.config)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.11.1")
     debugImplementation("androidx.compose.ui:ui-test-manifest:1.11.1")
+    androidTestImplementation(libs.koin.core)
     androidTestImplementation(libs.androidx.testExt.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation("androidx.test:runner:1.7.0")

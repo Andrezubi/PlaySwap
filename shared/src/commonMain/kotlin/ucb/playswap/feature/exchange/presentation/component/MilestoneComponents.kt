@@ -12,29 +12,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.*
 import playswap.shared.generated.resources.*
-import ucb.playswap.core.network.Failure
+import ucb.playswap.core.theme.FailureText
 import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangeState
-
-@Composable
-fun FailureText(failure: Failure) {
-    val resource = when (failure) {
-        Failure.Validation -> Res.string.error_validation
-        Failure.Unauthorized -> Res.string.error_login
-        Failure.Forbidden -> Res.string.error_forbidden
-        Failure.Missing -> Res.string.error_missing
-        Failure.Conflict -> Res.string.error_conflict
-        Failure.RateLimited -> Res.string.error_rate
-        Failure.Network -> Res.string.error_network
-        Failure.Server -> Res.string.error_server
-    }
-    Text(stringResource(resource), modifier = Modifier.testTag("proposal.error"), color = MaterialTheme.colorScheme.error)
-}
 
 @Composable
 fun LoadStatus(state: ExchangeState, retry: () -> Unit) {
     if (state.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
     state.error?.let {
-        FailureText(it)
+        FailureText(it, Modifier.testTag("proposal.error"))
         TextButton(onClick = retry) { Text(stringResource(Res.string.retry)) }
     }
 }

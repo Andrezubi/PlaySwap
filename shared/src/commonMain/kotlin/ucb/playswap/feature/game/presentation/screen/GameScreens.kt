@@ -62,7 +62,7 @@ fun MatchDetailScreen(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).navigationBarsPadding().padding(20.dp)) {
+        Column(modifier = Modifier.fillMaxSize().padding(padding).navigationBarsPadding().padding(ScreenPadding)) {
             LoadStatus(state) { vm.loadForm(gameId.toLong()) }
             state.target?.let { target ->
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
@@ -104,15 +104,8 @@ fun MatchDetailScreen(
             }
             Spacer(modifier = Modifier.weight(1f))
 
-            val gradientBrush = Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.primary))
-            Button(
-                onClick = onRequestSwap,
-                enabled = state.target != null && !state.busy && state.copies.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(gradientBrush),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
-            ) {
-                Text(stringResource(Res.string.request), fontWeight = FontWeight.Bold, color = Color.White)
-            }
+            PlaySwapAction(stringResource(Res.string.request), onRequestSwap,
+                enabled = state.target != null && !state.busy && state.copies.isNotEmpty())
             Spacer(modifier = Modifier.height(12.dp))
             OutlinedButton(
                 onClick = onNavigateChat,
@@ -181,7 +174,7 @@ fun MyGamesScreen(
     ) { padding ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = ScreenPadding),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(vertical = 16.dp)

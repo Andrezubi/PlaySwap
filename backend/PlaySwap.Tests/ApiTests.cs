@@ -23,6 +23,7 @@ public class ApiTests
     }
 
     [Theory]
+    [InlineData("/profile", "GET")]
     [InlineData("/copies", "GET")]
     [InlineData("/exchanges", "GET")]
     [InlineData("/exchanges/1/accept", "POST")]
@@ -43,7 +44,7 @@ public class ApiTests
         using var client = host.CreateClient();
         using var json = JsonDocument.Parse(await client.GetStringAsync("/swagger/v1/swagger.json"));
         var paths = json.RootElement.GetProperty("paths");
-        foreach (var path in new[] { "/auth/login", "/auth/me", "/copies", "/copies/{id}", "/copies/{id}/comparison",
+        foreach (var path in new[] { "/auth/login", "/auth/me", "/profile", "/copies", "/copies/{id}", "/copies/{id}/comparison",
             "/exchanges", "/exchanges/{id}/accept", "/notifications", "/notifications/{id}/read" })
             Assert.True(paths.TryGetProperty(path, out _), path);
     }

@@ -45,6 +45,8 @@ class ProposalUiTest {
             compose.onNodeWithTag("duration.21").assertIsSelected()
             compose.onNodeWithTag("duration.14").assertDoesNotExist()
         } else {
+            compose.onNodeWithTag("duration.7").assertExists()
+            compose.onNodeWithTag("duration.30").assertExists()
             compose.onNodeWithTag("duration.14").assertIsSelected()
         }
         compose.onNodeWithTag("proposal.submit").assertIsEnabled().performClick()

@@ -9,7 +9,13 @@ import android.content.pm.ApplicationInfo
 import android.content.Context
 import android.content.pm.PackageManager
 
+import ucb.playswap.feature.profile.data.StoredPreferences
+import ucb.playswap.feature.profile.domain.PreferencesRepository
+
 actual fun platformModule(): Module = module {
+    single<PreferencesRepository> {
+        StoredPreferences(get<Context>().filesDir.resolve("app.preferences_pb").absolutePath)
+    }
     single<RemoteConfigRepository> {
         val debug = get<Context>().applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         ValidatedRemoteConfig { fetchFirebaseParameters(debug) }

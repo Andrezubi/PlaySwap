@@ -99,12 +99,14 @@ class ExchangeViewModel(
     }
 
     fun list(tab: String) = runLoad {
+        mutable.update { it.copy(exchanges = emptyList()) }
         val rows = repository.exchanges(tab)
         mutable.update { it.copy(exchanges = rows) }
     }
 
     fun accept(id: Long) = write {
         repository.accept(id)
+        mutable.update { state -> state.copy(exchanges = state.exchanges.filterNot { it.id == id }) }
         val rows = repository.exchanges("pending")
         mutable.update { it.copy(exchanges = rows) }
     }

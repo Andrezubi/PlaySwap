@@ -83,6 +83,25 @@ api.MapGet("/auth/me", async (ClaimsPrincipal principal, SwapDb db) => {
         .Select(u => new { Name = u.Name + " " + u.Lastname }).SingleOrDefaultAsync();
     return me == null ? Results.Unauthorized() : Results.Ok(me);
 });
+api.MapGet("/profile", async (ClaimsPrincipal principal, SwapDb db) =>
+{
+    var actor = Actor(principal);
+    var profile = await db.Set<User>().Where(u => u.Id == actor && u.IsActive)
+        .Select(u => new { Name = u.Name + " " + u.Lastname, u.Rating,
+            Reviews = db.Set<Review>().Count(r => r.ReviewedUserId == actor),
+            Available = db.Set<GameCopy>().Count(c => c.UserId == actor && c.ListingStatus == "Available"),
+            Wished = db.Set<UserWishlist>().Count(w => w.UserId == actor),
+            Completed = db.Set<Exchange>().Count(e => e.Status == "Completed" &&
+                (e.ProposerUserId == actor || e.ReceiverUserId == actor)) }).SingleOrDefaultAsync();
+    if (profile == null) return Results.Unauthorized();
+    var consoles = await (from link in db.Set<UserConsoles>()
+                          join console in db.Set<PlaySwap.Domain.Console>() on link.ConsoleId equals console.Id
+                          where link.UserId == actor
+                          orderby link.IsPrimary descending, console.Name
+                          select console.Name).ToArrayAsync();
+    return Results.Ok(new ProfileDto(profile.Name, profile.Rating, profile.Reviews, profile.Available,
+        profile.Wished, profile.Completed, consoles));
+}).Produces<ProfileDto>();
 api.MapGet("/copies/{id:long}/comparison", (uint id, ClaimsPrincipal user, IExchangeService service) =>
     service.Comparison(Actor(user), id));
 api.MapGet("/copies", (IExchangeService service, ClaimsPrincipal user, string? scope, string? q, string? console, int? page, int? pageSize) =>

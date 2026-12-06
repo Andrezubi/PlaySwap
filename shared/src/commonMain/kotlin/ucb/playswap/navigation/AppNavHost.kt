@@ -1,6 +1,10 @@
 package ucb.playswap.navigation
 
 import androidx.compose.runtime.*
+import androidx.compose.foundation.isSystemInDarkTheme
+import org.koin.compose.viewmodel.koinViewModel
+import ucb.playswap.feature.profile.presentation.viewmodel.PreferencesViewModel
+import ucb.playswap.feature.profile.domain.AppTheme
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -25,10 +29,19 @@ fun AppNavHost(
     navController: NavHostController = rememberNavController()
 ) {
     val session = koinInject<Session>()
+    val preferencesVm = koinViewModel<PreferencesViewModel>()
+    val saved by preferencesVm.preferences.collectAsStateWithLifecycle()
+    val preferences = saved ?: return
     val token by session.token.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val entry by navController.currentBackStackEntryAsState()
     val destination = entry?.destination
+    var restored by remember(session) { mutableStateOf(false) }
+    LaunchedEffect(session) {
+        session.restore()
+        restored = true
+    }
+    if (!restored) return
     LaunchedEffect(token, destination) {
         if (token == null && destination != null && !destination.hasRoute<NavRoute.Splash>() &&
             !destination.hasRoute<NavRoute.Welcome>() && !destination.hasRoute<NavRoute.Login>() &&
@@ -36,7 +49,11 @@ fun AppNavHost(
             navController.navigate(NavRoute.Login) { popUpTo(navController.graph.id) { inclusive = true } }
         }
     }
-    PlaySwapTheme {
+    PlaySwapTheme(language = preferences.language, dark = when (preferences.theme) {
+        AppTheme.System -> isSystemInDarkTheme()
+        AppTheme.Dark -> true
+        AppTheme.Light -> false
+    }) {
         NavHost(
             navController = navController,
             startDestination = NavRoute.Splash
@@ -44,7 +61,6 @@ fun AppNavHost(
             composable<NavRoute.Splash> {
                 SplashScreen(
                     onNavigateToWelcome = { scope.launch {
-                        session.restore()
                         val route: NavRoute = if (session.token.value == null) NavRoute.Welcome else NavRoute.HomeFeed
                         navController.navigate(route) { popUpTo<NavRoute.Splash> { inclusive = true } }
                     } }
@@ -166,6 +182,7 @@ fun AppNavHost(
             }
             composable<NavRoute.Settings> {
                 SettingsScreen(
+                    preferences = preferences, preferencesVm = preferencesVm,
                     onBack = { navController.popBackStack() },
                     onLogout = { scope.launch { session.save(null) } },
                     onNavigateToHome = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } },

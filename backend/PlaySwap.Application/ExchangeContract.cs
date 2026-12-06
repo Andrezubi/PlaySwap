@@ -17,6 +17,7 @@ public sealed class CopyDto
     public required string Title { get; init; }
     public required string Console { get; init; }
 }
+public record ProfileDto(string Name, decimal Rating, int ReviewCount, int Available, int Wished, int Completed, string[] Consoles);
 public record ComparisonDto(CopyDto Target, string[] OwnWishlist, string[] TheirWishlist, int Compatibility);
 public record ExchangeDto(uint Id, string Status, uint ProposerUserId, uint ReceiverUserId, string Counterpart,
     string[] OfferedTitles, string[] RequestedTitles, DateTime? StartDate, DateTime? DueDate, bool CanAccept);

@@ -77,4 +77,27 @@
     <string name="inbox_read">Marcar como leída</string>
     <string name="inbox_more">Cargar más</string>
     <string name="distance_km">%1$s km</string>
+    <string name="settings">Configuración</string>
+    <string name="preferences">PREFERENCIAS</string>
+    <string name="settings_sub">Tu cuenta, a tu manera.</string>
+    <string name="language">Idioma</string>
+    <string name="theme_label">Tema</string>
+    <string name="system">Sistema</string>
+    <string name="light">Claro</string>
+    <string name="dark">Oscuro</string>
+    <string name="spanish">Español</string>
+    <string name="english">English</string>
+    <string name="logout">Cerrar sesión</string>
+    <string name="privacy">Ayuda y privacidad</string>
+    <string name="privacy_text">Solo los participantes pueden ver sus intercambios. La bandeja pertenece a la cuenta que inició sesión.</string>
+    <string name="version_app">PlaySwap · Versión 1.0</string>
+    <string name="version_city">Versión 1.0 · Cochabamba</string>
+    <string name="review_count">(%1$d calificaciones)</string>
+    <string name="completed_count">Completados</string>
+    <string name="available_count">Disponibles</string>
+    <string name="wished_count">Deseados</string>
+    <string name="consoles">CONSOLAS</string>
+    <string name="preference_error">No se pudo acceder a tus preferencias.</string>
+    <string name="edit_profile">Editar perfil</string>
+    <string name="account">CUENTA</string>
 </resources>

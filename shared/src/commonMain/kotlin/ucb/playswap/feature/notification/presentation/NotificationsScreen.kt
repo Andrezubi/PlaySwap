@@ -19,7 +19,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import playswap.shared.generated.resources.*
 import ucb.playswap.core.network.ApiFailure
 import ucb.playswap.core.network.Failure
-import ucb.playswap.feature.exchange.presentation.component.FailureText
+import ucb.playswap.core.theme.FailureText
 import ucb.playswap.feature.notification.domain.*
 
 data class NotificationState(
