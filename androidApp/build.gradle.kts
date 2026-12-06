@@ -16,6 +16,7 @@ kotlin {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(libs.firebase.config)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.11.1")
     debugImplementation("androidx.compose.ui:ui-test-manifest:1.11.1")
     androidTestImplementation(libs.androidx.testExt.junit)
