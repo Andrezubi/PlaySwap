@@ -18,9 +18,9 @@ only after checking the evidence listed below.
 | MVVM / MVI | 20 | In progress | Main screens send events to ViewModels and render state for loading, empty, success, and error. |
 | Koin | 5 | Pending | The Android app starts and resolves the dependencies used by the main flow. |
 | Unit and UI tests | 18 | Verified | Exchange rule and ViewModel tests passed. Both Android proposal UI tests passed on the Pixel 9 emulator. See the status log for commands and counts. |
-| Firebase Remote Config | 5 | Pending | An observable parameter change after fetch and activation, with verified offline defaults. |
-| Ktor REST and/or Room | 5 | In progress | The Android flow uses Ktor REST and displays exchange data persisted by the backend after restart. |
-| Internal or Firebase notifications | 5 | Pending | A real exchange event triggers a notification that can be demonstrated. |
+| Firebase Remote Config | 5 | In progress | Android fetch/activate and compiled defaults implemented. Instrumented tests exercise a changed duration and offline submission. Publication and a capture from the Firebase development project remain pending. |
+| Ktor REST and/or Room | 5 | Verified | Andrés verified the Android two-user flow against his SQL database, including the same accepted exchange after restarting the app (commit `ae0313f`). |
+| Internal or Firebase notifications | 5 | In progress | Authenticated inbox and read state covered by host and Compose tests. The two-account demonstration against the development API remains pending. |
 | Localize resource management | 5 | Pending | Spanish and English resources are used in the main flow, language switching works, and the course-required Localize integration is verified. |
 | App demo | 10 | Pending | Repeatable Android demo with two users showing proposal, acceptance, persistence after restart, notification, language change, and Remote Config. |
 | **Total** | **100** | | |
@@ -207,10 +207,12 @@ MySQL 9; non-participants get 404.
 
 ## 9. Notifications and FCM
 
-- [ ] Confirm `UserDevice` approval status (`decisions.md` §6). If not approved, implement in-app notifications
-      only and keep FCM registration behind the interface.
-- [ ] Backend `GET /notifications` (paginated), `GET /notifications/unread-count`, `POST /notifications/{id}/read`,
-      `POST /notifications/read-all`.
+- [x] Confirm `UserDevice` approval status (`decisions.md` §6): pending. Android currently uses the in-app inbox.
+- [ ] Implement device registration and FCM dispatch after approval.
+- [ ] Verify `GET /notifications` (paginated) and `POST /notifications/{id}/read` against MySQL with both demo accounts.
+      The endpoints are wired. Unread count and mark-all-as-read remain pending.
+- [ ] Open the inbox from the home bell. Verify that the receiver sees the proposal, the proposer sees the
+      acceptance, and a notification stays read after reopening the inbox.
 - [ ] Backend device endpoints `PUT/DELETE /devices` (authenticated, own tokens only).
 - [ ] Firebase Admin SDK configured from environment secrets; dispatch after persisting the notification; push
       failure never removes it; remove invalid tokens.
@@ -224,13 +226,15 @@ MySQL 9; non-participants get 404.
 
 ## 10. Remote Config
 
-- [ ] Implement `RemoteConfigRepository` interface with Firebase implementation and compiled defaults
+- [x] Implement `RemoteConfigRepository` interface with Firebase implementation and compiled defaults
       (parameters in `decisions.md` §7).
-- [ ] Fetch/activate safely; validate values; fall back on any failure; offline works.
-- [ ] Replace hardcoded distance/duration/poll values in UI/ViewModels with the repository.
+- [x] Fetch/activate safely, validate values and use compiled defaults when Firebase is unavailable.
+- [x] Bind proposal chips, selected duration, custom duration ceiling and distance chip options to the repository.
+- [ ] Apply the configured default radius and polling interval when location search and REST chat are connected.
 - [ ] Backend independently enforces max radius/duration.
-- [ ] Document parameters and defaults.
-- [ ] Tests: parsing, validation, fallback.
+- [x] Document parameters, defaults and Firebase publication steps in the README.
+- [x] Test parsing, validation, offline fallback and the submitted duration from the visible form.
+- [ ] Capture a published Firebase change on the Android development app.
 
 **Acceptance:** app works with Firebase unavailable using defaults; invalid remote values are ignored.
 
@@ -295,8 +299,35 @@ The host tests exercise both copy IDs, session restoration with test storage, un
 
 ### Pending acceptance on MySQL 9
 
+- Andrés completed the manual two-user milestone, including persistence after restarting Android, in commit `ae0313f`. His exact server version, live schema comparison and automated MySQL 9 integration results were not recorded in that commit.
+
 - The project owner confirmed that `SwapPlayDB` does not exist on the workstation. `DATABASE.txt` is the authorized schema reference. It defines 13 tables and nullable `Exchange.StartDate` and `DueDate`. All proposed schema extensions remain pending approval.
 - Docker was unavailable for this run. The isolated development service in `backend/compose.yaml` targets MySQL 9 on loopback port 3309 with its own volume. Loading the development schema and demo accounts, comparing the live DDL with the snapshot, and checking EF mappings against that instance remain pending.
 - Run `dotnet test backend/PlaySwap.slnx --filter 'Category=MySQL9'` when Docker is available. The authored Testcontainers case checks two concurrent acceptances, copy reservations, notifications and visibility from a fresh database context.
-- The Android end-to-end milestone remains **pending**. Sign in as A, select B’s copy, submit a proposal with a copy from each user, then sign in as B and accept. Restart the app and verify the same accepted exchange appears in the active list for **both** accounts against the development API.
 - The design reference reviewed was `SwapPlay mockup.pdf` (19 pages), including home/search (5/12), comparison (6), proposal (7), confirmation (8), exchanges (10) and login (16). Full visual verification remains pending.
+
+### Earlier verification in the source checkout
+
+- `dotnet test backend/PlaySwap.Tests/PlaySwap.Tests.csproj --filter 'Category!=MySQL9'`: 20 passed.
+  Includes anonymous access checks for both inbox routes and Swagger coverage.
+- Shared Android Kotlin compiled and the seven existing Android host tests passed. Full APK assembly
+  was blocked in that checkout by Windows denying execution of `protoc` (`CreateProcess` error 623).
+- MySQL-backed inbox verification remains pending. Use the same two accounts from the manual exchange check.
+
+### Integrated inbox and Android Remote Config
+
+The working branch already contained Andrés's commit `ae0313f`. The authenticated inbox, home bell, localized text, navigation and API contract were integrated from the other checkout based on that commit, including its untracked notification sources. The first graded milestone checkboxes above preserve his manual results.
+
+| Command | Outcome in the integrated checkout |
+|---|---|
+| `.\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest :androidApp:connectedDebugAndroidTest --console=plain` | `BUILD SUCCESSFUL in 35s`. Debug APK assembled. JUnit reports confirm 12 host tests and 4 instrumented tests passed, with zero skipped, on Windows and the Pixel 9 Android 17 emulator respectively. |
+| `dotnet test backend/PlaySwap.slnx --no-restore --filter 'Category!=MySQL9' --verbosity quiet` | 20 passed. Includes anonymous requests to both inbox routes and Swagger registration. |
+| `dotnet test backend/PlaySwap.slnx --no-build --filter 'Category=MySQL9' --logger 'console;verbosity=normal'` | 1 infrastructure failure before database assertions. Testcontainers reported `DockerUnavailableException` connecting to `npipe://./pipe/docker_engine`. MySQL 9 verification remains pending. |
+
+The instrumented tests cover marking and reopening the inbox using a test repository, two submissions with Firebase unavailable (success and exchange conflict), and visible remote chips with a 21-day proposal using injected parameters. Host tests cover the authenticated notifications client, malformed parameters, the backend duration ceiling and a delayed fetch after the user has selected a duration.
+
+The MySQL 9 test now exercises the authenticated inbox for both recipients after proposal and acceptance, checks ownership and reads the persisted flag in a fresh request. Its fixture mounts the DDL as an initialization SQL file. The schema and Andrés's development database were not modified.
+
+**Manual inbox check for Andrés:** from a new exchange, B sees the proposal, marks it read and reopens the bell. After B accepts, A sees the acceptance and repeats the read/reopen check. Record the exchange ID, server version and outcome for each account. This workstation had no available development API on port 5080 or MySQL on port 3309. The previous exchange/restart evidence stands independently of this check.
+
+**Remote Config demo:** follow the README to publish `[3,21,30]` with a default of `21` in the development project and reopen the proposal. The device tests use injected values and an injected Firebase outage. Publication, fetch from that live template and the before/after capture are still pending. The backend continues to enforce 90 days independently.

@@ -44,14 +44,17 @@ fun RequestFormScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var custom by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(gameId) { viewModel.loadForm(gameId.toLong()) }
+    LaunchedEffect(gameId) {
+        viewModel.loadForm(gameId.toLong())
+        viewModel.refreshParameters()
+    }
     LaunchedEffect(viewModel) { viewModel.confirmation.collect { onSubmitRequest() } }
     if (custom) {
         val picker = rememberDatePickerState()
         val today = Clock.System.now().toEpochMilliseconds() / 86_400_000L
         val days = picker.selectedDateMillis?.let { (it / 86_400_000L - today).toInt() }
         DatePickerDialog(onDismissRequest = { custom = false }, confirmButton = {
-            TextButton(enabled = days != null && days in 1..90, onClick = {
+            TextButton(enabled = days != null && days in 1..state.parameters.maxCustomDuration, onClick = {
                 days?.let(viewModel::duration)
                 custom = false
             }) { Text(stringResource(Res.string.done)) }
@@ -80,12 +83,12 @@ fun RequestFormScreen(
             Spacer(Modifier.height(24.dp))
             Text(stringResource(Res.string.recommended), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(7, 14, 30).forEach { days ->
-                    FilterChip(selected = state.days == days, onClick = { viewModel.duration(days) },
+                state.parameters.durationOptions.forEach { days ->
+                    FilterChip(modifier = Modifier.testTag("duration.$days"), selected = state.days == days, onClick = { viewModel.duration(days) },
                         label = { Text(stringResource(Res.string.days, days)) })
                 }
-                FilterChip(selected = state.days !in listOf(7, 14, 30), onClick = { custom = true },
-                    label = { Text(if (state.days in listOf(7, 14, 30)) stringResource(Res.string.custom)
+                FilterChip(selected = state.days !in state.parameters.durationOptions, onClick = { custom = true },
+                    label = { Text(if (state.days in state.parameters.durationOptions) stringResource(Res.string.custom)
                         else stringResource(Res.string.days, state.days)) })
             }
             Spacer(Modifier.height(24.dp))

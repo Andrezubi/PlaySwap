@@ -12,6 +12,8 @@ JSON en camelCase. Los identificadores son enteros positivos sin signo. Fechas I
 | POST /exchanges | receiverUserId, offeredCopyIds[], requestedCopyIds[], startDate?, dueDate?, message? | 201 {id} tras persistir propuesta, copias, conversación y notificación |
 | GET /exchanges | tab=pending, active o history | 200 página con id, status, proposerUserId, receiverUserId, counterpart, offeredTitles, requestedTitles, startDate, dueDate, canAccept |
 | POST /exchanges/{id}/accept | sin cuerpo | 204 tras reservar todas las copias y notificar al proponente |
+| GET /notifications | page y pageSize opcionales | 200 página de notificaciones del usuario actual, con id, type, referenceId, isRead y createdAt, de más reciente a más antigua |
+| POST /notifications/{id}/read | sin cuerpo | 204 al marcar como leída una notificación propia, incluso si ya estaba leída. Si no existe o pertenece a otro usuario, devuelve 404 |
 
 La propuesta debe incluir al menos una copia disponible de cada participante y ninguna repetida. El receptor debe ser distinto del proponente. Si hay dos fechas, la duración está entre cero y 90 días inclusive. Solo el receptor puede aceptar una propuesta pendiente. Un conflicto de reserva revierte toda la transacción. Los terceros reciben 404.
 

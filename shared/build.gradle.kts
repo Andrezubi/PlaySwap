@@ -44,6 +44,9 @@ kotlin {
     
     sourceSets {
         androidMain.dependencies {
+            implementation(project.dependencies.platform(libs.firebase.bom))
+            implementation(libs.firebase.config)
+            implementation(libs.coroutines.play.services)
             implementation(libs.ktor.client.okhttp)
             implementation("androidx.datastore:datastore-preferences:1.1.7")
             implementation(libs.compose.uiToolingPreview)

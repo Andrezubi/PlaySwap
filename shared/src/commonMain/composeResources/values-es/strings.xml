@@ -69,4 +69,12 @@
     <string name="has_account">¿Ya tienes cuenta? </string>
     <string name="sign_in">Inicia sesión</string>
     <string name="compat">%1$d%% compatible</string>
+    <string name="inbox_title">Notificaciones</string>
+    <string name="inbox_empty">Todavía no tienes notificaciones</string>
+    <string name="inbox_proposed">Recibiste una propuesta de intercambio</string>
+    <string name="inbox_accepted">Aceptaron tu intercambio</string>
+    <string name="inbox_other">Nueva actividad</string>
+    <string name="inbox_read">Marcar como leída</string>
+    <string name="inbox_more">Cargar más</string>
+    <string name="distance_km">%1$s km</string>
 </resources>

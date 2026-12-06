@@ -6,21 +6,39 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import ucb.playswap.core.config.*
 import ucb.playswap.core.network.*
 import ucb.playswap.feature.exchange.domain.model.*
 import ucb.playswap.feature.exchange.domain.repository.ExchangeRepository
 
 data class ExchangeState(val busy: Boolean = false, val error: Failure? = null,
     val copies: List<Copy> = emptyList(), val target: Copy? = null, val offered: Set<Long> = emptySet(),
-    val comparison: Comparison? = null, val name: String = "", val days: Int = 14, val exchanges: List<ExchangeRow> = emptyList())
+    val comparison: Comparison? = null, val name: String = "", val parameters: AppParameters = CompiledConfig.defaults,
+    val days: Int = parameters.defaultDuration, val exchanges: List<ExchangeRow> = emptyList())
 
-class ExchangeViewModel(private val repository: ExchangeRepository) : ViewModel() {
+class ExchangeViewModel(
+    private val repository: ExchangeRepository,
+    private val remoteConfig: RemoteConfigRepository
+) : ViewModel() {
     private val mutable = MutableStateFlow(ExchangeState())
     val state = mutable.asStateFlow()
     private val submitted = MutableSharedFlow<Unit>()
     val confirmation = submitted.asSharedFlow()
     private var read: Job? = null
     private var writing = false
+    private var configJob: Job? = null
+    private var durationChosen = false
+
+    fun refreshParameters() {
+        if (configJob?.isActive == true) return
+        configJob = viewModelScope.launch {
+            val parameters = remoteConfig.fetch()
+            // Keep the settings of a form the user has already edited or submitted.
+            if (!durationChosen && !writing) mutable.update {
+                it.copy(parameters = parameters, days = parameters.defaultDuration)
+            }
+        }
+    }
 
     private fun runLoad(block: suspend () -> Unit) {
         if (writing) return
@@ -57,7 +75,12 @@ class ExchangeViewModel(private val repository: ExchangeRepository) : ViewModel(
         mutable.update { it.copy(offered = if (id in it.offered) it.offered - id else it.offered + id) }
     }
 
-    fun duration(days: Int) { if (!state.value.busy) mutable.update { it.copy(days = days) } }
+    fun duration(days: Int) {
+        val form = state.value
+        if (form.busy || (days !in form.parameters.durationOptions && days !in 1..form.parameters.maxCustomDuration)) return
+        durationChosen = true
+        mutable.update { it.copy(days = days) }
+    }
 
     private fun write(block: suspend () -> Unit) {
         if (writing || state.value.busy) return

@@ -96,6 +96,33 @@ api.MapPost("/exchanges/{id:long}/accept", async (uint id, IExchangeService serv
     await service.Accept(Actor(user), id);
     return Results.NoContent();
 });
+api.MapGet("/notifications", async (ClaimsPrincipal user, SwapDb db, int? page, int? pageSize) =>
+{
+    var actor = Actor(user);
+    var number = page ?? 1;
+    var size = pageSize ?? 20;
+    if (number < 1 || size is < 1 or > 50 || (long)(number - 1) * size > int.MaxValue)
+        throw new RuleException(400, "Invalid pagination.");
+
+    var query = db.Set<Notification>().AsNoTracking().Where(item => item.UserId == actor);
+    var total = await query.CountAsync();
+    var items = await query.OrderByDescending(item => item.Id).Skip((number - 1) * size).Take(size)
+        .Select(item => new NotificationDto(item.Id, item.Type, item.ReferenceId, item.IsRead, item.CreatedAt))
+        .ToListAsync();
+    return new Page<NotificationDto>(items, number, size, total);
+});
+api.MapPost("/notifications/{id:long}/read", async (uint id, ClaimsPrincipal user, SwapDb db) =>
+{
+    var actor = Actor(user);
+    var item = await db.Set<Notification>().SingleOrDefaultAsync(item => item.Id == id && item.UserId == actor)
+        ?? throw new RuleException(404, "Notification not found.");
+    if (!item.IsRead)
+    {
+        item.IsRead = true;
+        await db.SaveChangesAsync();
+    }
+    return Results.NoContent();
+});
 await app.RunAsync();
 
 public partial class Program { }

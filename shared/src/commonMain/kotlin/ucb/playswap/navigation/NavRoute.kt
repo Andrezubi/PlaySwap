@@ -10,6 +10,7 @@ sealed interface NavRoute {
     @Serializable data object ConsoleSelection : NavRoute
     @Serializable data object ProfileCreation : NavRoute
     @Serializable data object HomeFeed : NavRoute
+    @Serializable data object Notifications : NavRoute
     @Serializable data object Search : NavRoute
     @Serializable data class MatchDetail(val gameId: String) : NavRoute
     @Serializable data object MyGames : NavRoute

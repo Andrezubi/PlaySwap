@@ -3,10 +3,17 @@ package ucb.playswap.di
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import ucb.playswap.core.network.*
+import ucb.playswap.core.config.*
+import ucb.playswap.core.config.data.ValidatedRemoteConfig
+import android.content.pm.ApplicationInfo
 import android.content.Context
 import android.content.pm.PackageManager
 
 actual fun platformModule(): Module = module {
+    single<RemoteConfigRepository> {
+        val debug = get<Context>().applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        ValidatedRemoteConfig { fetchFirebaseParameters(debug) }
+    }
     single<SessionStorage> { AndroidSessionStorage(get()) }
     single {
         val ctx = get<Context>()

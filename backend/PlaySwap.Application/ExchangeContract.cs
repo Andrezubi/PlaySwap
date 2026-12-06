@@ -7,6 +7,7 @@ public record SessionDto(string Token, uint UserId);
 public record Proposal(uint ReceiverUserId, uint[] OfferedCopyIds, uint[] RequestedCopyIds,
     DateTimeOffset? StartDate, DateTimeOffset? DueDate, string? Message);
 public record CreatedExchange(uint Id);
+public record NotificationDto(uint Id, string Type, uint? ReferenceId, bool IsRead, DateTime CreatedAt);
 public sealed class CopyDto
 {
     public uint Id { get; init; }

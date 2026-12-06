@@ -9,12 +9,12 @@ namespace PlaySwap.Tests;
 
 public class ApiTests
 {
-    private sealed class Host : WebApplicationFactory<Program>
+    internal sealed class Host(string connection = "server=127.0.0.1;port=1;database=unused") : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Development");
-            builder.UseSetting("ConnectionStrings:SwapPlay", "server=127.0.0.1;port=1;database=unused");
+            builder.UseSetting("ConnectionStrings:SwapPlay", connection);
             builder.UseSetting("Jwt:Issuer", "test-issuer");
             builder.UseSetting("Jwt:Audience", "test-app");
             builder.UseSetting("Jwt:Key", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
@@ -26,6 +26,8 @@ public class ApiTests
     [InlineData("/copies", "GET")]
     [InlineData("/exchanges", "GET")]
     [InlineData("/exchanges/1/accept", "POST")]
+    [InlineData("/notifications", "GET")]
+    [InlineData("/notifications/1/read", "POST")]
     public async Task ProtectedEndpointRequiresLoginBeforeDatabaseAccess(string path, string method)
     {
         await using var host = new Host();
@@ -41,7 +43,8 @@ public class ApiTests
         using var client = host.CreateClient();
         using var json = JsonDocument.Parse(await client.GetStringAsync("/swagger/v1/swagger.json"));
         var paths = json.RootElement.GetProperty("paths");
-        foreach (var path in new[] { "/auth/login", "/auth/me", "/copies", "/copies/{id}", "/copies/{id}/comparison", "/exchanges", "/exchanges/{id}/accept" })
+        foreach (var path in new[] { "/auth/login", "/auth/me", "/copies", "/copies/{id}", "/copies/{id}/comparison",
+            "/exchanges", "/exchanges/{id}/accept", "/notifications", "/notifications/{id}/read" })
             Assert.True(paths.TryGetProperty(path, out _), path);
     }
 }

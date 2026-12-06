@@ -72,8 +72,14 @@ fun AppNavHost(
                     onProfileCreated = { navController.navigate(NavRoute.Login) { popUpTo<NavRoute.Welcome> { inclusive = true } } }
                 )
             }
+            composable<NavRoute.Notifications> {
+                ucb.playswap.feature.notification.presentation.NotificationsScreen(
+                    onBack = { navController.popBackStack() }
+                )
+            }
             composable<NavRoute.HomeFeed> {
                 HomeFeedScreen(
+                    onNavigateToNotifications = { navController.navigate(NavRoute.Notifications) },
                     onNavigateToDetail = { gameId -> navController.navigate(NavRoute.MatchDetail(gameId)) },
                     onNavigateToSearch = { navController.navigate(NavRoute.Search) },
                     onNavigateToMyGames = { navController.navigate(NavRoute.MyGames) },

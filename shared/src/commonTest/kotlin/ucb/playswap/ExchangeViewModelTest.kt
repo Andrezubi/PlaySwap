@@ -1,5 +1,6 @@
 package ucb.playswap
 
+import ucb.playswap.core.config.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.*
@@ -33,7 +34,7 @@ class ExchangeViewModelTest {
 
     @Test fun successfulSubmissionUsesBothOwnersAndIgnoresDoubleTap() = runTest(dispatcher) {
         val repo = Repository()
-        val vm = ExchangeViewModel(repo)
+        val vm = ExchangeViewModel(repo, CompiledConfig)
         vm.loadForm(22)
         runCurrent()
         val confirmation = async(start = CoroutineStart.UNDISPATCHED) { vm.confirmation.first() }
@@ -48,7 +49,7 @@ class ExchangeViewModelTest {
 
     @Test fun conflictKeepsSelectionAndRetryCanSucceed() = runTest(dispatcher) {
         val repo = Repository().apply { conflict = true }
-        val vm = ExchangeViewModel(repo)
+        val vm = ExchangeViewModel(repo, CompiledConfig)
         vm.loadForm(22)
         runCurrent()
         val confirmation = async(start = CoroutineStart.UNDISPATCHED) { vm.confirmation.first() }
@@ -61,6 +62,18 @@ class ExchangeViewModelTest {
         vm.submit()
         runCurrent()
         assertTrue(confirmation.isCompleted)
+    }
+
+    @Test fun delayedConfigPreservesAnEditedForm() = runTest(dispatcher) {
+        val fetch = CompletableDeferred<AppParameters>()
+        val vm = ExchangeViewModel(Repository(), RemoteConfigRepository { fetch.await() })
+        vm.refreshParameters()
+        runCurrent()
+        vm.duration(30)
+        fetch.complete(AppParameters(durationOptions = listOf(3, 21), defaultDuration = 21))
+        runCurrent()
+        assertEquals(30, vm.state.value.days)
+        assertEquals(CompiledConfig.defaults, vm.state.value.parameters)
     }
 
     @Test fun proposalRequiresDistinctCopiesFromBothSidesAndValidDuration() {

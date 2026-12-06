@@ -8,6 +8,8 @@ import ucb.playswap.feature.exchange.presentation.component.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,6 +34,7 @@ import ucb.playswap.core.theme.*
 
 @Composable
 fun HomeFeedScreen(
+    onNavigateToNotifications: () -> Unit,
     onNavigateToDetail: (String) -> Unit,
     onNavigateToSearch: () -> Unit,
     onNavigateToMyGames: () -> Unit,
@@ -66,9 +69,12 @@ fun HomeFeedScreen(
                             Text(state.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
                         }
                     }
-                    Box(
-                        modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
+                    val notificationsLabel = stringResource(Res.string.inbox_title)
+                    IconButton(
+                        onClick = onNavigateToNotifications,
+                        modifier = Modifier.size(40.dp).clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .semantics { contentDescription = notificationsLabel }
                     ) {
                         BellIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
                     }
@@ -192,8 +198,12 @@ fun SearchScreen(
     var query by remember { mutableStateOf("") }
     val vm = koinViewModel<ExchangeViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
-    val filters = listOf("PS5", "PS4", "Xbox", "Switch", "1 km", "5 km", "10 km")
+    LaunchedEffect(vm) { vm.refreshParameters() }
     val consoles = mapOf("PS5" to "PlayStation 5", "PS4" to "PlayStation 4", "Xbox" to "Xbox Series X", "Switch" to "Nintendo Switch")
+    val filters = consoles.keys + state.parameters.distanceOptions.map { km ->
+        val number = if (km == km.toInt().toDouble()) km.toInt().toString() else km.toString()
+        stringResource(Res.string.distance_km, number)
+    }
     var selectedFilter by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(query, selectedFilter) { vm.catalog(query, console = consoles[selectedFilter]) }
 
