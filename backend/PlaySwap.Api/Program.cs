@@ -16,6 +16,7 @@ string Required(string key) => builder.Configuration[key] ?? throw new InvalidOp
 var connection = Required("ConnectionStrings:SwapPlay");
 builder.Services.AddDbContext<SwapDb>(o => o.UseMySQL(connection));
 builder.Services.AddScoped<IExchangeService, ExchangeService>();
+builder.Services.AddScoped<ILibraryService, LibraryService>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 var issuer = Required("Jwt:Issuer");
 var audience = Required("Jwt:Audience");
@@ -140,6 +141,33 @@ api.MapPost("/notifications/{id:long}/read", async (uint id, ClaimsPrincipal use
         item.IsRead = true;
         await db.SaveChangesAsync();
     }
+    return Results.NoContent();
+});
+api.MapGet("/consoles", (ILibraryService service) => service.Consoles())
+    .Produces<IReadOnlyList<ConsoleDto>>();
+api.MapGet("/games", (ILibraryService service, string? q, uint? consoleId, int? page, int? pageSize) =>
+    service.Games(q, consoleId, page ?? 1, pageSize ?? 20))
+    .Produces<Page<CatalogGameDto>>();
+api.MapGet("/library/copies", (ILibraryService service, ClaimsPrincipal user, int? page, int? pageSize) =>
+    service.OwnedCopies(Actor(user), page ?? 1, pageSize ?? 20))
+    .Produces<Page<OwnedCopyDto>>();
+api.MapPost("/library/copies", async (CreateCopyRequest request, ClaimsPrincipal user, ILibraryService service) =>
+    Results.Json(await service.AddCopy(Actor(user), request), statusCode: 201))
+    .Produces<OwnedCopyDto>(201);
+api.MapDelete("/library/copies/{id:long}", async (uint id, ClaimsPrincipal user, ILibraryService service) =>
+{
+    await service.RemoveCopy(Actor(user), id);
+    return Results.NoContent();
+});
+api.MapGet("/wishlist", (ILibraryService service, ClaimsPrincipal user, int? page, int? pageSize) =>
+    service.Wishlist(Actor(user), page ?? 1, pageSize ?? 20))
+    .Produces<Page<WishlistItemDto>>();
+api.MapPost("/wishlist", async (AddWishlistRequest request, ClaimsPrincipal user, ILibraryService service) =>
+    Results.Json(await service.AddWishlist(Actor(user), request.GameId), statusCode: 201))
+    .Produces<WishlistItemDto>(201);
+api.MapDelete("/wishlist/{gameId:long}", async (uint gameId, ClaimsPrincipal user, ILibraryService service) =>
+{
+    await service.RemoveWishlist(Actor(user), gameId);
     return Results.NoContent();
 });
 await app.RunAsync();

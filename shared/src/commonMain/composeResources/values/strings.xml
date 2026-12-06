@@ -100,4 +100,27 @@
     <string name="preference_error">Could not access your preferences.</string>
     <string name="edit_profile">Edit profile</string>
     <string name="account">ACCOUNT</string>
+    <string name="my_games_title">My Games</string>
+    <string name="my_games_subtitle">Manage your personal library</string>
+    <string name="tab_owned">Owned (%1$d)</string>
+    <string name="tab_wishlist">Wishlist (%1$d)</string>
+    <string name="empty_owned">You haven\'t added any owned games yet.</string>
+    <string name="empty_wishlist_tab">Your wishlist is empty.</string>
+    <string name="add_to_owned">Add to owned games</string>
+    <string name="add_to_wishlist">Add to wishlist</string>
+    <string name="all_consoles">All</string>
+    <string name="no_catalog_games">No games match your search.</string>
+    <string name="add_button">Add</string>
+    <string name="added_badge">Added</string>
+    <string name="remove_item">Remove</string>
+    <string name="copy_condition_title">Copy details</string>
+    <string name="condition_label">Condition</string>
+    <string name="condition_excellent">Excellent</string>
+    <string name="condition_good">Good</string>
+    <string name="condition_fair">Fair</string>
+    <string name="condition_poor">Poor</string>
+    <string name="edition_label">Edition (optional)</string>
+    <string name="status_reserved">Reserved</string>
+    <string name="add_game_fab">Add game</string>
+    <string name="clear_search">Clear</string>
 </resources>

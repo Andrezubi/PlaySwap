@@ -125,11 +125,19 @@ fun AppNavHost(
             composable<NavRoute.MyGames> {
                 MyGamesScreen(
                     onBack = { navController.popBackStack() },
-                    onAddNewGame = { navController.navigate(NavRoute.HomeFeed) },
+                    onAddNewGame = { target -> navController.navigate(NavRoute.AddGame(target)) },
                     onNavigateToHome = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } },
                     onNavigateToSearch = { navController.navigate(NavRoute.Search) },
                     onNavigateToExchanges = { navController.navigate(NavRoute.ExchangesList) },
                     onNavigateToProfile = { navController.navigate(NavRoute.Profile) }
+                )
+            }
+            composable<NavRoute.AddGame> { backStackEntry ->
+                val route = backStackEntry.toRoute<NavRoute.AddGame>()
+                AddGameScreen(
+                    target = route.target,
+                    onBack = { navController.popBackStack() },
+                    onGameAdded = { navController.popBackStack() }
                 )
             }
             composable<NavRoute.RequestForm> { backStackEntry ->

@@ -29,6 +29,14 @@ public class ApiTests
     [InlineData("/exchanges/1/accept", "POST")]
     [InlineData("/notifications", "GET")]
     [InlineData("/notifications/1/read", "POST")]
+    [InlineData("/consoles", "GET")]
+    [InlineData("/games", "GET")]
+    [InlineData("/library/copies", "GET")]
+    [InlineData("/library/copies", "POST")]
+    [InlineData("/library/copies/1", "DELETE")]
+    [InlineData("/wishlist", "GET")]
+    [InlineData("/wishlist", "POST")]
+    [InlineData("/wishlist/1", "DELETE")]
     public async Task ProtectedEndpointRequiresLoginBeforeDatabaseAccess(string path, string method)
     {
         await using var host = new Host();
@@ -45,7 +53,8 @@ public class ApiTests
         using var json = JsonDocument.Parse(await client.GetStringAsync("/swagger/v1/swagger.json"));
         var paths = json.RootElement.GetProperty("paths");
         foreach (var path in new[] { "/auth/login", "/auth/me", "/profile", "/copies", "/copies/{id}", "/copies/{id}/comparison",
-            "/exchanges", "/exchanges/{id}/accept", "/notifications", "/notifications/{id}/read" })
+            "/exchanges", "/exchanges/{id}/accept", "/notifications", "/notifications/{id}/read",
+            "/consoles", "/games", "/library/copies", "/library/copies/{id}", "/wishlist", "/wishlist/{gameId}" })
             Assert.True(paths.TryGetProperty(path, out _), path);
     }
 }

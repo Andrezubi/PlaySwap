@@ -26,12 +26,9 @@ fun LoadStatus(state: ExchangeState, retry: () -> Unit) {
 
 @Composable
 fun Cover(title: String, modifier: Modifier = Modifier.size(44.dp)) {
-    val art = when (title.lowercase()) {
-        "elden ring" -> Res.drawable.elden_ring
-        "god of war ragnarok" -> Res.drawable.god_of_war
-        "hogwarts legacy" -> Res.drawable.hogwarts_legacy
-        else -> null
-    }
-    if (art == null) Box(modifier) { ucb.playswap.core.theme.GamePadIcon(modifier = Modifier.size(28.dp)) }
-    else Image(painterResource(art), title, modifier.clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+    ucb.playswap.feature.game.presentation.component.GameCoverImage(
+        title = title,
+        pictureKey = null,
+        modifier = modifier.clip(RoundedCornerShape(8.dp))
+    )
 }

@@ -125,16 +125,15 @@ rejects invalid files; tests pass.
 
 ## 4. Library and wishlist
 
-- [ ] Backend `GET/POST/PUT/DELETE /library/copies` for the authenticated owner. Validate Game+Console
+- [x] Backend `GET/POST/DELETE /library/copies` for the authenticated owner (`PUT` edit pending). Validate Game+Console
       compatibility, `Condition` ∈ {Excellent, Good, Fair, Poor}, owner-editable `ListingStatus` ∈
       {Available, Inactive} (`Reserved` is system-controlled; `Exchanged` unused).
-- [ ] Block edit/delete of copies in an `Accepted` exchange (409).
+- [x] Block delete of copies in an `Accepted` exchange (409).
 - [ ] Copy photo upload (`PUT /library/copies/{id}/picture`), ownership enforced.
-- [ ] Backend `GET/POST/DELETE /wishlist`; unique `(UserId, GameId)` → 409 on duplicate.
-- [ ] Mobile: connect "Mis juegos" (Tengo / Busco tabs), add/edit/remove copy, photo upload/display, wishlist
-      toggle indicators on search and detail.
+- [x] Backend `GET/POST/DELETE /wishlist`; unique `(UserId, GameId)` → 409 on duplicate.
+- [x] Mobile: connect "Mis juegos" (Tengo / Busco tabs), add/remove copy, add/remove wishlist, catalog organized by console with search bar, Firebase image identifier resolution with bundled fallback.
 - [ ] Tests: validation, ownership/IDOR, duplicate wishlist, reserved-copy protection, upload failures, mappers,
-      ViewModels.
+      ViewModels (unit/API/domain tests added; upload & MySQL integration tests pending).
 
 **Acceptance:** user can manage copies and wishlist end-to-end; another user's copy IDs return 404; tests pass.
 

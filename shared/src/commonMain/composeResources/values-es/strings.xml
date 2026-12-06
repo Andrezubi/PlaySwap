@@ -100,4 +100,27 @@
     <string name="preference_error">No se pudo acceder a tus preferencias.</string>
     <string name="edit_profile">Editar perfil</string>
     <string name="account">CUENTA</string>
+    <string name="my_games_title">Mis Juegos</string>
+    <string name="my_games_subtitle">Gestiona tu biblioteca personal</string>
+    <string name="tab_owned">Tengo (%1$d)</string>
+    <string name="tab_wishlist">Busco (%1$d)</string>
+    <string name="empty_owned">Aún no agregaste juegos que tienes.</string>
+    <string name="empty_wishlist_tab">Tu lista de deseados está vacía.</string>
+    <string name="add_to_owned">Agregar a mis juegos</string>
+    <string name="add_to_wishlist">Agregar a deseados</string>
+    <string name="all_consoles">Todas</string>
+    <string name="no_catalog_games">No hay juegos que coincidan con tu búsqueda.</string>
+    <string name="add_button">Agregar</string>
+    <string name="added_badge">Agregado</string>
+    <string name="remove_item">Quitar</string>
+    <string name="copy_condition_title">Detalles de la copia</string>
+    <string name="condition_label">Estado</string>
+    <string name="condition_excellent">Excelente</string>
+    <string name="condition_good">Bueno</string>
+    <string name="condition_fair">Regular</string>
+    <string name="condition_poor">Malo</string>
+    <string name="edition_label">Edición (opcional)</string>
+    <string name="status_reserved">Reservado</string>
+    <string name="add_game_fab">Agregar juego</string>
+    <string name="clear_search">Limpiar</string>
 </resources>
