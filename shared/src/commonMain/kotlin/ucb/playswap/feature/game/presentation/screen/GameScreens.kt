@@ -1,12 +1,21 @@
 package ucb.playswap.feature.game.presentation.screen
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.viewmodel.koinViewModel
+import org.jetbrains.compose.resources.stringResource
+import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangeViewModel
+import ucb.playswap.feature.exchange.presentation.component.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -14,16 +23,25 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import playswap.shared.generated.resources.*
+import ucb.playswap.core.network.Failure
 import ucb.playswap.core.theme.*
+import ucb.playswap.feature.game.domain.model.AddGameTarget
+import ucb.playswap.feature.game.domain.model.GameCondition
+import ucb.playswap.feature.game.presentation.component.CatalogGameRow
+import ucb.playswap.feature.game.presentation.component.GameLibraryCard
+import ucb.playswap.feature.game.presentation.component.conditionLabel
+import ucb.playswap.feature.game.presentation.state.AddGameEffect
+import ucb.playswap.feature.game.presentation.state.MyGamesEffect
+import ucb.playswap.feature.game.presentation.viewmodel.AddGameViewModel
+import ucb.playswap.feature.game.presentation.viewmodel.MyGamesViewModel
 import ucb.playswap.feature.home.presentation.screen.PlaySwapBottomNav
 
 @Composable
@@ -33,123 +51,82 @@ fun MatchDetailScreen(
     onRequestSwap: () -> Unit,
     onNavigateChat: () -> Unit
 ) {
+    val vm = koinViewModel<ExchangeViewModel>()
+    val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(gameId) { vm.loadForm(gameId.toLong()) }
     Scaffold(
         topBar = {
             Box(modifier = Modifier.statusBarsPadding()) {
                 TopAppBar(
-                    title = { Text("Comparación de biblioteca", color = Color.White, fontWeight = FontWeight.Bold) },
+                    title = { Text(stringResource(Res.string.detail), color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            BackIcon(modifier = Modifier.size(20.dp), color = Color.White)
+                            BackIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
                         }
                     },
                     actions = {
                         IconButton(onClick = {}) {
-                            MoreVertIcon(modifier = Modifier.size(20.dp), color = Color.White)
+                            MoreVertIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0B0B0F))
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
                 )
             }
         },
-        containerColor = Color(0xFF0B0B0F)
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).navigationBarsPadding().padding(20.dp)) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF121218))
-            ) {
-                Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(Res.drawable.sofia_avatar),
-                        contentDescription = "Sofía Avatar",
-                        modifier = Modifier.size(50.dp).clip(CircleShape),
-                        contentScale = ContentScale.Crop
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Sofía Valenzuela", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Text("Activa ahora en Queru Queru", fontSize = 12.sp, color = Color(0xFFA3A3C2))
+        Column(modifier = Modifier.fillMaxSize().padding(padding).navigationBarsPadding().padding(ScreenPadding)) {
+            LoadStatus(state) { vm.loadForm(gameId.toLong()) }
+            state.target?.let { target ->
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PersonIcon(Modifier.size(40.dp), MaterialTheme.colorScheme.secondary)
+                        Text(target.ownerName, Modifier.weight(1f).padding(start = 12.dp), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("${state.comparison?.compatibility ?: 0}%", color = MaterialTheme.colorScheme.secondary)
                     }
-                    Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF00D9A6).copy(alpha = 0.2f)) {
-                        Text("100%", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), fontWeight = FontWeight.Bold, color = Color(0xFF00D9A6))
+                }
+                Spacer(Modifier.height(24.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(Res.string.yours), color = MaterialTheme.colorScheme.secondary)
+                        if (state.copies.isEmpty()) Text(stringResource(Res.string.empty_copies))
+                        state.copies.firstOrNull()?.let { Cover(it.title); Text(it.title) }
                     }
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(Res.string.theirs, target.ownerName))
+                        Cover(target.title)
+                        Text(target.title)
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    listOf(stringResource(Res.string.wishlist_self) to state.comparison?.ownWishlist.orEmpty(),
+                        stringResource(Res.string.wishlist_peer, target.ownerName) to state.comparison?.theirWishlist.orEmpty())
+                        .forEach { (label, titles) ->
+                            Column(Modifier.weight(1f)) {
+                                Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                                    Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        titles.firstOrNull()?.let { Cover(it); Spacer(Modifier.width(8.dp)) }
+                                        Text(titles.firstOrNull() ?: stringResource(Res.string.empty_wishlist), fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
                 }
             }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("TÚ TIENES", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00D9A6), letterSpacing = 1.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121218)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00D9A6))) {
-                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Image(painter = painterResource(Res.drawable.god_of_war), contentDescription = "God of War", modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text("God of War Ragnarok", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                    }
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("SOFÍA TIENE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFA3A3C2), letterSpacing = 1.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121218)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00D9A6))) {
-                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Image(painter = painterResource(Res.drawable.elden_ring), contentDescription = "Elden Ring", modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text("Elden Ring", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("TÚ BUSCAS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8B5CF6), letterSpacing = 1.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121218)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8B5CF6))) {
-                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Image(painter = painterResource(Res.drawable.elden_ring), contentDescription = "Elden Ring", modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text("Elden Ring", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                    }
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("SOFÍA BUSCA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFA3A3C2), letterSpacing = 1.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF121218)), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8B5CF6))) {
-                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Image(painter = painterResource(Res.drawable.god_of_war), contentDescription = "God of War", modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text("God of War Ragnarok", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                    }
-                }
-            }
-
             Spacer(modifier = Modifier.weight(1f))
 
-            val gradientBrush = Brush.horizontalGradient(listOf(Color(0xFF00D9A6), Color(0xFF8B5CF6)))
-            Button(
-                onClick = onRequestSwap,
-                modifier = Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(gradientBrush),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
-            ) {
-                Text("Solicitar intercambio", fontWeight = FontWeight.Bold, color = Color.White)
-            }
+            PlaySwapAction(stringResource(Res.string.request), onRequestSwap,
+                enabled = state.target != null && !state.busy && state.copies.isNotEmpty())
             Spacer(modifier = Modifier.height(12.dp))
             OutlinedButton(
                 onClick = onNavigateChat,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(26.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF282834))
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                Text("Enviar mensaje", fontWeight = FontWeight.Bold, color = Color.White)
+                Text(stringResource(Res.string.chat), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
             }
         }
     }
@@ -158,29 +135,66 @@ fun MatchDetailScreen(
 @Composable
 fun MyGamesScreen(
     onBack: () -> Unit,
-    onAddNewGame: () -> Unit,
+    onAddNewGame: (String) -> Unit,
     onNavigateToHome: () -> Unit,
     onNavigateToSearch: () -> Unit,
     onNavigateToExchanges: () -> Unit,
     onNavigateToProfile: () -> Unit
 ) {
-    var selectedTab by remember { mutableStateOf(0) }
-    val myGames = listOf(
-        GameCardInfo("God of War Ragnarok", "PS5", Res.drawable.god_of_war),
-        GameCardInfo("Cyberpunk 2077", "XBOX", Res.drawable.cyberpunk),
-        GameCardInfo("Zelda: Tears of the Ki...", "SWITCH", Res.drawable.zelda_totk),
-        GameCardInfo("Elden Ring", "PS5", Res.drawable.elden_ring)
-    )
+    val vm = koinViewModel<MyGamesViewModel>()
+    val state by vm.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var activeEffectError by remember { mutableStateOf<Failure?>(null) }
+
+    LaunchedEffect(vm) { vm.load() }
+    LaunchedEffect(vm) {
+        vm.effects.collect { effect ->
+            when (effect) {
+                is MyGamesEffect.ShowError -> activeEffectError = effect.failure
+            }
+        }
+    }
+    activeEffectError?.let { failure ->
+        val message = stringResource(failure.textRes())
+        LaunchedEffect(failure) {
+            snackbarHostState.showSnackbar(message)
+            activeEffectError = null
+        }
+    }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            Column(modifier = Modifier.fillMaxWidth().background(Color(0xFF0B0B0F)).statusBarsPadding().padding(20.dp)) {
-                Text("Mis Juegos", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("Gestiona tu biblioteca personal", fontSize = 13.sp, color = Color(0xFFA3A3C2))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding()
+                    .padding(horizontal = ScreenPadding, vertical = 16.dp)
+            ) {
+                Text(
+                    text = stringResource(Res.string.my_games_title),
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = stringResource(Res.string.my_games_subtitle),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    TabItem("Tengo (4)", selectedTab == 0) { selectedTab = 0 }
-                    TabItem("Busco (2)", selectedTab == 1) { selectedTab = 1 }
+                    TabItem(
+                        title = stringResource(Res.string.tab_owned, state.ownedCopies.size),
+                        selected = state.selectedTab == 0,
+                        modifier = Modifier.testTag("mygames.tab.owned")
+                    ) { vm.selectTab(0) }
+                    TabItem(
+                        title = stringResource(Res.string.tab_wishlist, state.wishlist.size),
+                        selected = state.selectedTab == 1,
+                        modifier = Modifier.testTag("mygames.tab.wishlist")
+                    ) { vm.selectTab(1) }
                 }
             }
         },
@@ -199,39 +213,93 @@ fun MyGamesScreen(
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = onAddNewGame,
-                containerColor = Color(0xFF00D9A6),
+                onClick = { onAddNewGame(if (state.selectedTab == 0) "owned" else "wishlist") },
+                modifier = Modifier.testTag("mygames.fab.add"),
+                containerColor = MaterialTheme.colorScheme.secondary,
+                contentColor = MaterialTheme.colorScheme.onSecondary,
                 shape = CircleShape
             ) {
-                AddIcon(modifier = Modifier.size(24.dp), color = Color.Black)
+                AddIcon(modifier = Modifier.size(24.dp), color = MaterialTheme.colorScheme.onSecondary)
             }
         },
-        containerColor = Color(0xFF0B0B0F)
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(vertical = 16.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = ScreenPadding)
         ) {
-            items(myGames) { game ->
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF121218))
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Image(
-                            painter = painterResource(game.coverRes),
-                            contentDescription = game.title,
-                            modifier = Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(12.dp)),
-                            contentScale = ContentScale.Crop
+            if (state.busy) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            state.error?.let { failure ->
+                Spacer(modifier = Modifier.height(8.dp))
+                FailureText(failure)
+                TextButton(onClick = vm::load) {
+                    Text(stringResource(Res.string.retry))
+                }
+            }
+
+            if (state.selectedTab == 0) {
+                if (!state.busy && state.error == null && state.ownedCopies.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(Res.string.empty_owned),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(game.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Surface(shape = RoundedCornerShape(4.dp), color = Color(0xFF181818)) {
-                            Text(game.console, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00D9A6))
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        contentPadding = PaddingValues(vertical = 16.dp)
+                    ) {
+                        items(state.ownedCopies, key = { it.id }) { copy ->
+                            GameLibraryCard(
+                                title = copy.title,
+                                pictureKey = copy.picture,
+                                badgeText = copy.console,
+                                secondaryBadgeText = if (copy.isReserved) {
+                                    stringResource(Res.string.status_reserved)
+                                } else {
+                                    conditionLabel(copy.condition)
+                                },
+                                removing = state.removingCopyId == copy.id,
+                                canRemove = !copy.isReserved,
+                                onRemove = { vm.removeCopy(copy.id) }
+                            )
+                        }
+                    }
+                }
+            } else {
+                if (!state.busy && state.error == null && state.wishlist.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(Res.string.empty_wishlist_tab),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        contentPadding = PaddingValues(vertical = 16.dp)
+                    ) {
+                        items(state.wishlist, key = { it.id }) { item ->
+                            GameLibraryCard(
+                                title = item.title,
+                                pictureKey = item.picture,
+                                badgeText = item.consoles.firstOrNull().orEmpty(),
+                                secondaryBadgeText = if (item.consoles.size > 1) "+${item.consoles.size - 1}" else null,
+                                removing = state.removingWishlistGameId == item.gameId,
+                                canRemove = true,
+                                onRemove = { vm.removeFromWishlist(item.gameId) }
+                            )
                         }
                     }
                 }
@@ -241,15 +309,260 @@ fun MyGamesScreen(
 }
 
 @Composable
-fun RowScope.TabItem(title: String, selected: Boolean, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier.weight(1f).clickable { onClick() }.padding(bottom = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(title, fontWeight = FontWeight.Bold, color = if (selected) Color(0xFF00D9A6) else Color(0xFFA3A3C2))
-        Spacer(modifier = Modifier.height(6.dp))
-        Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(if (selected) Color(0xFF00D9A6) else Color.Transparent))
+fun AddGameScreen(
+    target: String,
+    onBack: () -> Unit,
+    onGameAdded: () -> Unit
+) {
+    val vm = koinViewModel<AddGameViewModel>()
+    val state by vm.state.collectAsStateWithLifecycle()
+    val parsedTarget = remember(target) { AddGameTarget.fromRoute(target) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    var activeEffectError by remember { mutableStateOf<Failure?>(null) }
+
+    LaunchedEffect(parsedTarget) { vm.load(parsedTarget) }
+    LaunchedEffect(vm) {
+        vm.effects.collect { effect ->
+            when (effect) {
+                AddGameEffect.AddedAndBack -> onGameAdded()
+                is AddGameEffect.ShowError -> activeEffectError = effect.failure
+            }
+        }
+    }
+    activeEffectError?.let { failure ->
+        val message = stringResource(failure.textRes())
+        LaunchedEffect(failure) {
+            snackbarHostState.showSnackbar(message)
+            activeEffectError = null
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            Box(modifier = Modifier.statusBarsPadding()) {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(
+                                if (parsedTarget == AddGameTarget.OWNED) Res.string.add_to_owned
+                                else Res.string.add_to_wishlist
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            BackIcon(
+                                modifier = Modifier.size(20.dp),
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
+                    )
+                )
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .navigationBarsPadding()
+                .padding(horizontal = ScreenPadding)
+        ) {
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = vm::onSearchQueryChange,
+                modifier = Modifier.fillMaxWidth().testTag("addgame.search"),
+                placeholder = { Text(stringResource(Res.string.search_hint)) },
+                leadingIcon = {
+                    SearchIcon(
+                        modifier = Modifier.size(20.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                trailingIcon = {
+                    if (state.searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { vm.onSearchQueryChange("") }) {
+                            CloseIcon(
+                                modifier = Modifier.size(18.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = state.selectedConsoleId == null,
+                    onClick = { vm.onConsoleFilterChange(null) },
+                    label = { Text(stringResource(Res.string.all_consoles)) }
+                )
+                state.consoles.forEach { console ->
+                    FilterChip(
+                        selected = state.selectedConsoleId == console.id,
+                        onClick = { vm.onConsoleFilterChange(console.id) },
+                        label = { Text(console.name) }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            if (state.busy) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            state.error?.let { failure ->
+                Spacer(modifier = Modifier.height(8.dp))
+                FailureText(failure)
+                TextButton(onClick = { vm.load(parsedTarget) }) {
+                    Text(stringResource(Res.string.retry))
+                }
+            }
+
+            if (!state.busy && state.error == null && state.sections.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(Res.string.no_catalog_games),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(vertical = 12.dp)
+                ) {
+                    state.sections.forEach { section ->
+                        item(key = "header_${section.console.id}") {
+                            Text(
+                                text = section.console.name,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+                            )
+                        }
+                        items(
+                            items = section.games,
+                            key = { game -> "c_${section.console.id}_g_${game.id}" }
+                        ) { game ->
+                            val alreadyAdded = if (parsedTarget == AddGameTarget.WISHLIST) {
+                                game.id in state.wishlistedGameIds
+                            } else {
+                                (game.id to section.console.id) in state.ownedGameConsolePairs
+                            }
+                            CatalogGameRow(
+                                game = game,
+                                alreadyAdded = alreadyAdded,
+                                submitting = state.submitting,
+                                onAddClick = {
+                                    if (parsedTarget == AddGameTarget.WISHLIST) {
+                                        vm.onAddToWishlist(game.id)
+                                    } else {
+                                        val ref = game.consoles.firstOrNull { it.id == section.console.id }
+                                            ?: return@CatalogGameRow
+                                        vm.onStartAddOwned(game, ref)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    state.pendingCopyDialog?.let { dialog ->
+        AlertDialog(
+            onDismissRequest = vm::onDismissOwnedDialog,
+            title = { Text(dialog.game.name, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = dialog.console.name,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.secondary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = stringResource(Res.string.condition_label),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        GameCondition.entries.forEach { cond ->
+                            FilterChip(
+                                selected = dialog.condition == cond,
+                                onClick = { vm.onConditionSelected(cond) },
+                                label = { Text(conditionLabel(cond)) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = dialog.editionName,
+                        onValueChange = vm::onEditionNameChanged,
+                        label = { Text(stringResource(Res.string.edition_label)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = vm::onConfirmAddOwned,
+                    enabled = !state.submitting
+                ) {
+                    Text(stringResource(Res.string.done))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = vm::onDismissOwnedDialog) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            }
+        )
     }
 }
 
-data class GameCardInfo(val title: String, val console: String, val coverRes: DrawableResource)
+@Composable
+fun RowScope.TabItem(
+    title: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier.weight(1f).clickable { onClick() }.padding(bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = title,
+            fontWeight = FontWeight.Bold,
+            color = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(if (selected) MaterialTheme.colorScheme.secondary else Color.Transparent)
+        )
+    }
+}

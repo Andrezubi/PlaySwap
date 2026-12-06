@@ -1,6 +1,16 @@
 package ucb.playswap.navigation
 
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.foundation.isSystemInDarkTheme
+import org.koin.compose.viewmodel.koinViewModel
+import ucb.playswap.feature.profile.presentation.viewmodel.PreferencesViewModel
+import ucb.playswap.feature.profile.domain.AppTheme
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.NavDestination.Companion.hasRoute
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+import ucb.playswap.core.network.Session
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -18,14 +28,42 @@ import ucb.playswap.feature.profile.presentation.screen.*
 fun AppNavHost(
     navController: NavHostController = rememberNavController()
 ) {
-    PlaySwapTheme {
+    val session = koinInject<Session>()
+    val preferencesVm = koinViewModel<PreferencesViewModel>()
+    val saved by preferencesVm.preferences.collectAsStateWithLifecycle()
+    val preferences = saved ?: return
+    val token by session.token.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val entry by navController.currentBackStackEntryAsState()
+    val destination = entry?.destination
+    var restored by remember(session) { mutableStateOf(false) }
+    LaunchedEffect(session) {
+        session.restore()
+        restored = true
+    }
+    if (!restored) return
+    LaunchedEffect(token, destination) {
+        if (token == null && destination != null && !destination.hasRoute<NavRoute.Splash>() &&
+            !destination.hasRoute<NavRoute.Welcome>() && !destination.hasRoute<NavRoute.Login>() &&
+            !destination.hasRoute<NavRoute.ConsoleSelection>() && !destination.hasRoute<NavRoute.ProfileCreation>()) {
+            navController.navigate(NavRoute.Login) { popUpTo(navController.graph.id) { inclusive = true } }
+        }
+    }
+    PlaySwapTheme(language = preferences.language, dark = when (preferences.theme) {
+        AppTheme.System -> isSystemInDarkTheme()
+        AppTheme.Dark -> true
+        AppTheme.Light -> false
+    }) {
         NavHost(
             navController = navController,
             startDestination = NavRoute.Splash
         ) {
             composable<NavRoute.Splash> {
                 SplashScreen(
-                    onNavigateToWelcome = { navController.navigate(NavRoute.Welcome) { popUpTo<NavRoute.Splash> { inclusive = true } } }
+                    onNavigateToWelcome = { scope.launch {
+                        val route: NavRoute = if (session.token.value == null) NavRoute.Welcome else NavRoute.HomeFeed
+                        navController.navigate(route) { popUpTo<NavRoute.Splash> { inclusive = true } }
+                    } }
                 )
             }
             composable<NavRoute.Welcome> {
@@ -47,11 +85,17 @@ fun AppNavHost(
             }
             composable<NavRoute.ProfileCreation> {
                 ProfileCreationScreen(
-                    onProfileCreated = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.Welcome> { inclusive = true } } }
+                    onProfileCreated = { navController.navigate(NavRoute.Login) { popUpTo<NavRoute.Welcome> { inclusive = true } } }
+                )
+            }
+            composable<NavRoute.Notifications> {
+                ucb.playswap.feature.notification.presentation.NotificationsScreen(
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable<NavRoute.HomeFeed> {
                 HomeFeedScreen(
+                    onNavigateToNotifications = { navController.navigate(NavRoute.Notifications) },
                     onNavigateToDetail = { gameId -> navController.navigate(NavRoute.MatchDetail(gameId)) },
                     onNavigateToSearch = { navController.navigate(NavRoute.Search) },
                     onNavigateToMyGames = { navController.navigate(NavRoute.MyGames) },
@@ -81,11 +125,19 @@ fun AppNavHost(
             composable<NavRoute.MyGames> {
                 MyGamesScreen(
                     onBack = { navController.popBackStack() },
-                    onAddNewGame = { navController.navigate(NavRoute.HomeFeed) },
+                    onAddNewGame = { target -> navController.navigate(NavRoute.AddGame(target)) },
                     onNavigateToHome = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } },
                     onNavigateToSearch = { navController.navigate(NavRoute.Search) },
                     onNavigateToExchanges = { navController.navigate(NavRoute.ExchangesList) },
                     onNavigateToProfile = { navController.navigate(NavRoute.Profile) }
+                )
+            }
+            composable<NavRoute.AddGame> { backStackEntry ->
+                val route = backStackEntry.toRoute<NavRoute.AddGame>()
+                AddGameScreen(
+                    target = route.target,
+                    onBack = { navController.popBackStack() },
+                    onGameAdded = { navController.popBackStack() }
                 )
             }
             composable<NavRoute.RequestForm> { backStackEntry ->
@@ -104,18 +156,10 @@ fun AppNavHost(
             composable<NavRoute.ExchangesList> {
                 ExchangesListScreen(
                     onBack = { navController.popBackStack() },
-                    onNavigateChat = { navController.navigate(NavRoute.Chat) },
-                    onNavigateLoanReturn = { navController.navigate(NavRoute.LoanReturn) },
                     onNavigateToHome = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } },
                     onNavigateToSearch = { navController.navigate(NavRoute.Search) },
                     onNavigateToMyGames = { navController.navigate(NavRoute.MyGames) },
                     onNavigateToProfile = { navController.navigate(NavRoute.Profile) }
-                )
-            }
-            composable<NavRoute.LoanReturn> {
-                LoanReturnScreen(
-                    onBack = { navController.popBackStack() },
-                    onReturnConfirmed = { navController.navigate(NavRoute.Rating) }
                 )
             }
             composable<NavRoute.Chat> {
@@ -146,8 +190,9 @@ fun AppNavHost(
             }
             composable<NavRoute.Settings> {
                 SettingsScreen(
+                    preferences = preferences, preferencesVm = preferencesVm,
                     onBack = { navController.popBackStack() },
-                    onLogout = { navController.navigate(NavRoute.Welcome) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } },
+                    onLogout = { scope.launch { session.save(null) } },
                     onNavigateToHome = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } },
                     onNavigateToSearch = { navController.navigate(NavRoute.Search) },
                     onNavigateToMyGames = { navController.navigate(NavRoute.MyGames) },

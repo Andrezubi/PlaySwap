@@ -15,6 +15,39 @@ implemented. Outside that list, preserve the existing UI exactly.
 If the code, schema or mockup conflicts with these documents in a way not already covered, **stop and report the
 exact conflict**; do not silently change product behavior or the database.
 
+## Academic rubric
+
+Follow the course rubric for graded deliverables and `docs/decisions.md`
+for product behavior. Track all 11 criteria and their evidence in `tasks.md`.
+Android is the graded platform. Keep shared code KMP-compatible.
+
+- Deliver the first end-to-end slice before expanding secondary features:
+  sign in as two users, find a game, propose a temporary exchange, accept it
+  as the receiver, and verify that it remains visible after restarting the app.
+- Use Ktor REST for the connectivity criterion. Keep application data in the
+  backend and use the approved MySQL schema.
+- Use feature-first Clean Architecture (`data`, `domain`, `presentation`).
+  Keep `domain` independent of frameworks. In presentation, use ViewModels
+  with immutable UI state, user events, and one-time effects. Wire dependencies
+  through Koin.
+- Verify business rules and ViewModel behavior with unit tests. Add automated
+  Android Compose UI tests for successful proposal submission and for a failed
+  submission that shows an error and stays on the form.
+- Centralize design tokens and reusable components. Link the original Figma
+  file or its official export and record the frames verified against the app.
+- Show an observable Firebase Remote Config change and test the compiled
+  defaults when Firebase is unavailable.
+- Demonstrate a notification triggered by a real exchange event. While
+  `UserDevice` approval is pending, follow the in-app notification path in
+  `docs/decisions.md`. Verify whether the instructor also requires an Android
+  system notification before closing this criterion.
+- Move visible labels, errors, and notification messages into localized
+  Spanish and English resources. Confirm whether the instructor requires
+  a specific Localize integration and record its status separately.
+- Record exact build and test commands and their results. Keep criteria
+  pending when evidence depends on a device, account, or external file
+  that is unavailable. Include a repeatable Android demo in the README.
+
 ## Product contract
 
 PlaySwap is an Android-first KMP app for temporary video-game exchanges in Cochabamba, Bolivia. Users discover
@@ -57,8 +90,7 @@ console management (incl. primary console); reviews after completed exchanges; i
 settings, Spanish/English, Light/Dark.
 
 Out of scope: buying/selling, permanent transfers, loans as a separate concept, meeting places/times managed by
-the app, formal return confirmation, password recovery, presence, UI automation tests, a black-box API test
-suite, local relational persistence. Android is the only required platform; keep shared code KMP-compatible.
+the app, formal return confirmation, password recovery, presence, local relational persistence. Android is the only required platform; keep shared code KMP-compatible.
 
 ## Existing mobile project
 
@@ -188,7 +220,8 @@ restrictive.
 
 ## Testing
 
-Required: unit + integration tests. Not required: UI automation, black-box API suite.
+Required: unit tests, integration tests, and automated Android UI tests.
+A separate black-box API suite is optional.
 
 - Mobile: use cases/business rules, ViewModel state/effects, DTO↔domain mappers, repository/data-source
   integration (e.g. Ktor MockEngine), auth/session/error mapping, exchange rules, distance filters, chat and
