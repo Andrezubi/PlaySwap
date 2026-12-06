@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../PlaySwap.Domain/PlaySwap.Domain.csproj" />
+  </ItemGroup>
+</Project>

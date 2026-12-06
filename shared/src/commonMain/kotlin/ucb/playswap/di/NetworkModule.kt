@@ -4,5 +4,6 @@ import org.koin.dsl.module
 import ucb.playswap.core.network.createHttpClient
 
 val networkModule = module {
-    single { createHttpClient() }
+    single { ucb.playswap.core.network.Session(get()) }
+    single { createHttpClient(get(), get()) }
 }
