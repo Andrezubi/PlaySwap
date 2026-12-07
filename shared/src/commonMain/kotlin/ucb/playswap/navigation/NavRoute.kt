@@ -8,7 +8,7 @@ sealed interface NavRoute {
     @Serializable data object Welcome : NavRoute
     @Serializable data object Login : NavRoute
     @Serializable data object ConsoleSelection : NavRoute
-    @Serializable data object ProfileCreation : NavRoute
+    @Serializable data class ProfileCreation(val consoleIds: String = "") : NavRoute
     @Serializable data object HomeFeed : NavRoute
     @Serializable data object Notifications : NavRoute
     @Serializable data object Search : NavRoute

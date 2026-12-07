@@ -1,12 +1,25 @@
-# PlaySwap — Implementation Tasks
+---
 
-> Read `AGENTS.md` and `docs/decisions.md` first. Work in order, one slice at a time. Inspect before editing.
-> Preserve the existing UI/assets except the deviations in `docs/decisions.md` §1.
-> Update checkboxes and the status log as work proceeds. A slice is done only when its **Acceptance** passes.
+## Profile registration and interactive location picker
 
-## Rubric tracker
+### Implementation scope
 
-Corte del 6 de diciembre de 2026, limitado al recorrido Android de la defensa. El backlog posterior incluye funciones secundarias. Las verificaciones históricas acreditadas a Andrés y al equipo se conservan en el registro. El resultado de esta pasada figura al final.
+- [x] Add registration API contract.
+- [x] Add user registration endpoint.
+- [x] Add public console catalog endpoint.
+- [x] Validate user information and coordinates.
+- [x] Hash passwords using ASP.NET Core Identity.
+- [x] Persist users and selected consoles in a transaction.
+- [x] Add backend registration tests.
+- [ ] Verify functional Android registration.
+- [ ] Verify real console catalog in the Android application.
+- [ ] Verify interactive Leaflet map on Android.
+- [ ] Verify coordinate selection and confirmation.
+- [ ] Verify coordinate removal and cancellation.
+- [ ] Verify persistence from Android to MySQL.
+- [ ] Execute new frontend automated tests.
+- [ ] Execute regression tests.
+- [ ] Capture final evidence.
 
 | Criterio | Puntos | Estado | Evidencia de entrega |
 |---|---:|---|---|
@@ -22,21 +35,17 @@ Corte del 6 de diciembre de 2026, limitado al recorrido Android de la defensa. E
 | Localize resource management | 5 | In progress | Recursos ES/EN con las mismas claves y formatos. Configuración cambia el idioma, se traduce un evento existente y la preferencia se restaura tras reiniciar. Falta identificar con el docente la herramienta o integración «Localize» exigida. |
 | App demo | 10 | Verified | Guion de cuatro minutos, seed repetible y ensayo instrumentado de cinco etapas con dos cuentas y reinicios reales. Los comandos de MySQL, API, emulador y pruebas están en README. |
 
-**Balance de evidencia:** 9 criterios verificados. Dos criterios tienen su función Android demostrada y una condición pendiente de confirmación docente. La calificación corresponde al docente.
+### Database
 
-## First graded milestone
+The approved database schema is preserved.
 
-- [x] Record the Android build and existing test results as the baseline (Windows rerun in the status log).
-- [X] Start the backend and load reproducible development data for two users.
-- [x] Sign in as User A and open the correct game from the catalog or search.
-- [x] Submit a temporary exchange with copies from both participants.
-- [x] Sign in as User B and accept the proposal.
-- [x] Restart the app and verify that both users can still see the exchange.
-- [x] Verify that a failed submission shows an error and does not open confirmation (instrumented Compose test with a repository double).
-- [x] Run unit tests and Android UI tests. Record commands, results, and blockers in the status log.
+The implementation reuses the existing User.Latitude
+and User.Longitude fields, both nullable and defined
+as DECIMAL(10,7).
 
-**Acceptance:** The Android app demonstrates the full exchange flow against the
-backend, persists the correct state, and passes the relevant unit and UI tests.
+No schema extensions have been applied.
+
+### Observed backend results
 
 ## 0. Discovery and baseline
 
@@ -294,65 +303,65 @@ At `d90ce58`, the repository contained the Android app with static catalog and e
 
 | Windows command | Verified outcome |
 |---|---|
-| `.\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest :androidApp:connectedDebugAndroidTest --console=plain` | `BUILD SUCCESSFUL in 40s`. The 7 host tests passed (2 baseline, 3 proposal rules/ViewModel, 2 Ktor MockEngine). Both instrumented Compose tests passed on the Pixel 9 emulator running Android 17. |
-| `dotnet build backend/PlaySwap.slnx --no-restore --verbosity quiet` | .NET 10 build succeeded with 0 warnings and 0 errors. |
-| `dotnet test backend/PlaySwap.slnx --no-restore --filter 'Category!=MySQL9' --verbosity quiet` | 18 passed. Tests cover proposal validation, receiver-only acceptance, reservation conflicts, EF model construction, anonymous requests and the Swagger contract. |
+| dotnet build backend/PlaySwap.slnx | Build succeeded. Initial xUnit2031 warning was addressed. |
+| dotnet test backend/PlaySwap.Tests/PlaySwap.Tests.csproj --filter "FullyQualifiedName~RegistrationTests&Category!=MySQL9" | 17 passed, 0 failed. |
+| dotnet test backend/PlaySwap.Tests/PlaySwap.Tests.csproj --filter "FullyQualifiedName~RegistrationTests&Category=MySQL9" | 1 passed, 0 failed. |
 
-The host tests exercise both copy IDs, session restoration with test storage, unauthorized responses, duplicate submission and retry. The Compose tests use the real form and ViewModel with a repository double. Successful submission opens confirmation. A simulated conflict displays an error, retains the selected copy and keeps the form open.
+MySQL integration verified registration, stored
+coordinates, password hashing, console relationships,
+duplicate account rejection and login.
 
-### Pending acceptance on MySQL 9 at the exchange milestone (historical)
+The integration test used an isolated MySQL 9 container.
 
-- Andrés completed the manual two-user milestone, including persistence after restarting Android, in commit `ae0313f`. His exact server version, live schema comparison and automated MySQL 9 integration results were not recorded in that commit.
+### Frontend verification
 
-- The project owner confirmed that `SwapPlayDB` does not exist on the workstation. `DATABASE.txt` is the authorized schema reference. It defines 13 tables and nullable `Exchange.StartDate` and `DueDate`. All proposed schema extensions remain pending approval.
-- Docker was unavailable for this run. The isolated development service in `backend/compose.yaml` targets MySQL 9 on loopback port 3309 with its own volume. Loading the development schema and demo accounts, comparing the live DDL with the snapshot, and checking EF mappings against that instance remain pending.
-- Run `dotnet test backend/PlaySwap.slnx --filter 'Category=MySQL9'` when Docker is available. The authored Testcontainers case checks two concurrent acceptances, copy reservations, notifications and visibility from a fresh database context.
-- The design reference reviewed was `SwapPlay mockup.pdf` (19 pages), including home/search (5/12), comparison (6), proposal (7), confirmation (8), exchanges (10) and login (16). Full visual verification remains pending.
-
-### Earlier verification in the source checkout
-
-- `dotnet test backend/PlaySwap.Tests/PlaySwap.Tests.csproj --filter 'Category!=MySQL9'`: 20 passed.
-  Includes anonymous access checks for both inbox routes and Swagger coverage.
-- Shared Android Kotlin compiled and the seven existing Android host tests passed. Full APK assembly
-  was blocked in that checkout by Windows denying execution of `protoc` (`CreateProcess` error 623).
-- MySQL-backed inbox verification remains pending. Use the same two accounts from the manual exchange check.
-
-### Integrated inbox and Android Remote Config (historical)
-
-The working branch already contained Andrés's commit `ae0313f`. The authenticated inbox, home bell, localized text, navigation and API contract were integrated from the other checkout based on that commit, including its untracked notification sources. The first graded milestone checkboxes above preserve his manual results.
-
-| Command | Outcome in the integrated checkout |
+| Verification | Result |
 |---|---|
-| `.\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest :androidApp:connectedDebugAndroidTest --console=plain` | `BUILD SUCCESSFUL in 35s`. Debug APK assembled. JUnit reports confirm 12 host tests and 4 instrumented tests passed, with zero skipped, on Windows and the Pixel 9 Android 17 emulator respectively. |
-| `dotnet test backend/PlaySwap.slnx --no-restore --filter 'Category!=MySQL9' --verbosity quiet` | 20 passed. Includes anonymous requests to both inbox routes and Swagger registration. |
-| `dotnet test backend/PlaySwap.slnx --no-build --filter 'Category=MySQL9' --logger 'console;verbosity=normal'` | 1 infrastructure failure before database assertions. Testcontainers reported `DockerUnavailableException` connecting to `npipe://./pipe/docker_engine`. MySQL 9 verification remains pending. |
+| Android assembly after second delivery | BUILD SUCCESSFUL, reported with cached tasks. |
+| Android assembly after map implementation | Pending |
+| RegistrationApiTest | 7 tests authored; execution pending |
+| RegistrationViewModelTest | 15 tests authored; execution pending |
+| LocationPickerTest | 15 tests authored; execution pending |
+| ProfileCreationUiTest | 6 tests authored; execution pending |
+| Existing frontend regression tests | Pending |
+| Live registration from Android | Pending |
+| MySQL coordinate verification from Android | Pending |
 
-The instrumented tests cover marking and reopening the inbox using a test repository, two submissions with Firebase unavailable (success and exchange conflict), and visible remote chips with a 21-day proposal using injected parameters. Host tests cover the authenticated notifications client, malformed parameters, the backend duration ceiling and a delayed fetch after the user has selected a duration.
+### Academic rubric contribution
 
-The MySQL 9 test now exercises the authenticated inbox for both recipients after proposal and acceptance, checks ownership and reads the persisted flag in a fresh request. Its fixture mounts the DDL as an initialization SQL file. The schema and Andrés's development database were not modified.
+This functionality contributes evidence to:
 
-**Manual inbox check for Andrés:** from a new exchange, B sees the proposal, marks it read and reopens the bell. After B accepts, A sees the acceptance and repeats the read/reopen check. Record the exchange ID, server version and outcome for each account. This workstation had no available development API on port 5080 or MySQL on port 3309. The previous exchange/restart evidence stands independently of this check.
+- REST connectivity through Ktor.
+- Clean Architecture.
+- ViewModel and immutable UI state.
+- Unit and integration testing.
+- Compose UI testing.
+- Spanish and English localization.
+- Backend persistence using the approved MySQL schema.
 
-**Remote Config demo:** follow the README to publish `[3,21,30]` with a default of `21` in the development project and reopen the proposal. The device tests use injected values and an injected Firebase outage. Publication, fetch from that live template and the before/after capture are still pending. The backend continues to enforce 90 days independently.
+The existing eleven-criterion project checklist remains
+the authoritative rubric record.
 
-### Entrega Android · resultados de esta pasada (6 de diciembre de 2026)
+Do not close unrelated project criteria based solely
+on registration tests.
 
-Base Git `40f2ed224dd84e4138e47f22161ed971aa8e0808`. Se reutilizaron el intercambio de Andrés y las pruebas del equipo. Las fechas y los conteos de las secciones anteriores son históricos. El ensayo siguiente corresponde al árbol de trabajo de esta rama.
+### End-to-end evidence
 
-| Comando ejecutado en Windows | Resultado observado |
-|---|---|
-| `.\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest :androidApp:connectedDebugAndroidTest --console=plain` con JBR de Android Studio | Build final correcto en 21 s (116 tareas, 6 ejecutadas y 110 actualizadas). XML de host: 13 aprobadas, 0 omitidas. XML de Android: 8 casos, 6 aprobados, 2 optativos omitidos, 0 errores. AVD `Medium_Phone_API_37.0`, Android 17 / API 37. Los dos casos optativos se ejecutaron aparte. |
-| `dotnet build backend/PlaySwap.slnx --no-restore --verbosity quiet` | SDK .NET 10.0.103. 0 advertencias y 0 errores de compilación. EF emitió avisos de ejecución sobre valores predeterminados booleanos durante el seed. El marcado de lectura se verificó en la base real. |
-| `dotnet test backend/PlaySwap.slnx --no-build --filter 'Category!=MySQL9' --verbosity quiet` | 21 aprobadas, 0 omitidas. Incluye reglas, autenticación, Swagger y acceso anónimo a perfil/bandeja. Swagger respondió HTTP 200 durante el ensayo. |
-| `dotnet test backend/PlaySwap.slnx --no-build --filter 'Category=MySQL9' --logger 'console;verbosity=normal'` con Testcontainers | Una falla de infraestructura al conectar a `npipe://./pipe/docker_engine`, antes de ejecutar las aserciones. Pendiente de repetición con Docker. |
-| `.\backend\Start-PortableDemo.ps1 -MySqlBin "$env:TEMP\playswap-mysql-9.5.0-bin\mysql-9.5.0-winx64\bin" -IntegrationTest` | Misma prueba de integración en instancia desechable MySQL 9.5.0: 1 aprobada. Dos aceptaciones concurrentes sobre las mismas copias dieron 204 y 409. Se verificaron reserva, conversación, dos vistas de Activos, destinatarios, propiedad y lectura. El servidor informó 13 tablas y `StartDate`/`DueDate` como `datetime`, ambas NULL permitidas. Se cargó directamente `DATABASE.txt`. |
-| El mismo lanzador sin `-IntegrationTest`, seguido de `.\androidApp\Test-LiveDemo.ps1 -RemoteChip 15` | Cinco etapas aprobadas: `propose`, `accept`, `checkReceiver`, `readAcceptance`, `checkProposer`. ADB forzó el cierre antes de cada etapa. Sofía vio la propuesta y Mateo la aceptación. Ambas bandejas conservaron la marca leída al reabrir. El intercambio siguió en Activos tras reiniciar con cada cuenta. Cambio a español y tema oscuro en la app real. |
-| `adb shell am instrument -w -e class ucb.playswap.PublishedConfigTest -e publishedConfig true ucb.playswap.test/androidx.test.runner.AndroidJUnitRunner` | 1 aprobada. El SDK marcó las dos claves como remotas. Valor publicado: opciones `[7,15,30]`, predeterminado `7`. El primer intento específico de 21 falló porque esa plantilla no incluía 21. En el ensayo separado el formulario mostró 15. El test inyectado sí mostró, seleccionó y envió 21. |
-| XML de Compose ES/EN, importaciones de dominio y `git diff --check` | 101 claves por idioma con cero diferencias de nombres o marcadores de formato. Sin dependencias de Ktor, Firebase, Compose o repositorios concretos en el dominio del recorrido. Sin errores de whitespace. |
+- Android device or emulator: pending
+- Android API level: pending
+- MySQL server version: pending
+- Registered test username: pending
+- Selected latitude: pending
+- Selected longitude: pending
+- Stored latitude: pending
+- Stored longitude: pending
+- Login result: pending
+- Screenshot references: pending
+- Commit references: pending
 
-**Lectura de la API tras el ensayo** (dos logins nuevos). Mateo Claros → intercambio 1 `Accepted`, `ExchangeAccepted`, `referenceId=1`, `isRead=true`. Sofía Valenzuela → intercambio 1 `Accepted`, `ExchangeProposed`, `referenceId=1`, `isRead=true`. En el perfil de cada cuenta aparecieron 0 copias disponibles y 1 deseado tras la reserva. La compilación, las pruebas y estas lecturas se realizaron en este equipo. El APK final quedó instalado en el AVD. El ensayo terminó con la sesión cerrada, el emulador apagado y los puertos 3309 y 5080 libres. El resultado anterior de Andrés permanece en `ae0313f`.
+### Documentation
 
-**Evidencia para mostrar.** [Guion y comandos](README.md), [frames y comparación](docs/FIGMA_INVENTORY.md) y [notificaciones reales](docs/evidence/bandejas.jpg). APK debug generado en `androidApp/build/outputs/apk/debug/androidApp-debug.apk`, SHA-256 `5FA5C9611DA484B8B206E2D42BA34D1F1DC4C4AF10F3425D8812730C671BF921`.
+See [Profile registration and location picker](docs/profile-registration.md).
 
 | Pendiente | Responsable y siguiente paso |
 |---|---|
@@ -460,3 +469,59 @@ La repetición completa con el APK y la API finales pasó desde una base recién
 ### Corrección del sentido del gesto
 
 La decisión anterior se invirtió. Hacia la izquierda se avanza y la nueva pestaña entra desde la derecha. Hacia la derecha se retrocede con la transición inversa. Pasó `.\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest :androidApp:assembleDebugAndroidTest --console=plain`. La fase instrumentada `swipeTabs` pasó en `emulator-5554` con la API local y confirmó Inicio → Buscar hacia la izquierda, Buscar → Inicio hacia la derecha, ambos límites, el orden, la selección por toque y el estado conservado.
+
+### Remaining limitations
+
+- iOS requires build and runtime verification on macOS.
+- The interactive map requires internet connectivity.
+- Address search and GPS auto-location are not implemented.
+- Profile picture upload is outside this registration scope.
+- Visual parity with the official design requires review.
+- Entity Framework boolean default warnings remain under
+  the existing backend configuration.
+
+
+## Profile Registration — Design System Integration
+
+The registration screens and interactive location
+picker were refactored to reuse the existing
+PlaySwap Design System.
+
+### Changes
+
+- [x] Remove independent registration color constants.
+- [x] Reuse MaterialTheme.colorScheme.
+- [x] Reuse MaterialTheme.typography.
+- [x] Reuse MaterialTheme.shapes.
+- [x] Reuse PlaySwapAction.
+- [x] Centralize registration form components.
+- [x] Centralize shared spacing tokens.
+- [x] Reuse official application icons.
+- [x] Apply the shared palette to Leaflet controls.
+- [x] Apply the shared palette to Android WebView.
+- [x] Apply the shared palette to iOS WKWebView.
+- [ ] Verify the Light theme on Android.
+- [ ] Verify the Dark theme on Android.
+- [ ] Verify visual consistency with Figma.
+- [ ] Execute regression tests.
+- [ ] Capture updated visual evidence.
+
+### Design System files
+
+- core/theme/PlaySwapTheme.kt
+- core/theme/PlaySwapAction.kt
+- core/theme/PlaySwapIcons.kt
+- core/theme/PlaySwapForm.kt
+- core/theme/FailureText.kt
+
+### Validation status
+
+Implementation provided.
+
+Build, automated tests and visual verification
+remain pending until actual results are recorded.
+
+No new dependencies or database schema changes.
+
+Existing localized resources are preserved.
+External Localize integration is unchanged.

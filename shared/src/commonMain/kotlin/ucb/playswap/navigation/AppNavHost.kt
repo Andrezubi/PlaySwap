@@ -79,13 +79,33 @@ fun AppNavHost(
                 )
             }
             composable<NavRoute.ConsoleSelection> {
-                ConsoleSelectionScreen(
-                    onConsoleSelected = { navController.navigate(NavRoute.ProfileCreation) }
+                RegistrationConsoleSelectionScreen(
+                    onContinue = { consoleIds ->
+                        navController.navigate(
+                            NavRoute.ProfileCreation(consoleIds = consoleIds.joinToString(","))
+                        ) {
+                            launchSingleTop = true
+                        }
+                    }
                 )
             }
-            composable<NavRoute.ProfileCreation> {
-                ProfileCreationScreen(
-                    onProfileCreated = { navController.navigate(NavRoute.Login) { popUpTo<NavRoute.Welcome> { inclusive = true } } }
+            composable<NavRoute.ProfileCreation> { backStackEntry ->
+                val route = backStackEntry.toRoute<NavRoute.ProfileCreation>()
+                val selectedConsoleIds = route.consoleIds
+                    .split(",")
+                    .mapNotNull { it.toLongOrNull() }
+                    .filter { it in 1L..4294967295L }
+                    .distinct()
+                RegistrationProfileScreen(
+                    consoleIds = selectedConsoleIds,
+                    onProfileCreated = {
+                        navController.navigate(NavRoute.Login) {
+                            popUpTo(navController.graph.id) {
+                                inclusive = false
+                            }
+                            launchSingleTop = true
+                        }
+                    }
                 )
             }
             composable<NavRoute.Notifications> {
