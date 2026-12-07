@@ -18,7 +18,7 @@ the following.
 | Login | Remove "¿Olvidaste tu contraseña?". Login identifier is **email**. |
 | Solicitar Intercambio | Remove the "Intercambio / Préstamo temporal" toggle. Every exchange is temporary. Keep duration chips (7/14/30/Personalizada). |
 | Chat | Remove "Proponer lugar de encuentro" and "Acordar" buttons. Chat is plain text. Remove "Activa ahora" presence text everywhere. |
-| Devolver préstamo (whole screen) | Delete. Return confirmation is not a feature. Replace with a **"Marcar como completado"** action on the exchange detail (Accepted exchanges only). |
+| Devolver préstamo (whole screen) | Delete the separate loan screen. Each participant confirms the return of their own copies from Activos. |
 | Intercambios header | "propuestas y préstamos" → "propuestas e intercambios". Review any other "préstamo/prestar" wording. |
 | Intercambios cards | "Tiempo restante" is shown only when `DueDate` exists. If `DueDate` has passed, show an "Overdue/Vencido" indicator (derived, not a status). |
 | Configuración | Remove "Contraseña y seguridad" and "Recordatorios de devolución". Add **Idioma** (ES/EN) and **Tema** (Light/Dark/System) rows. "Notificaciones" toggle and "Perfil visible en búsquedas" toggle stay (see §3). "Ayuda y privacidad" shows static text. |
@@ -32,8 +32,7 @@ Do not otherwise alter layout, spacing, colors, typography or assets.
 ## 2. Exchange model
 
 **Meaning:** a temporary two-way exchange. The proposer picks copies from *both* sides (their own and the
-receiver's). Each side gets the other's game for the agreed period; afterwards each gets theirs back. The app does
-not manage the return.
+receiver's). Each side gets the other's game for the agreed period; afterwards each gets theirs back. Participants coordinate the physical return in chat and confirm receipt in Activos.
 
 **Proposal contents:** receiver, ≥1 copy offered by the proposer, ≥1 copy requested from the receiver (stored in
 `ExchangeItems` with `OfferedByUserId` = the owner of that copy), optional `Message`, optional `StartDate` /
@@ -58,7 +57,7 @@ proposed (no counter-offers). Both nullable in the DB; if both are present, `Due
 | Pending | Accepted | Receiver only |
 | Pending | Rejected | Receiver only |
 | Pending | Cancelled | Proposer only |
-| Accepted | Completed | Either participant (sets `CompletedAt`) |
+| Accepted | Completed | Second distinct participant to confirm receipt (sets `CompletedAt`) |
 | Accepted | Cancelled | Either participant |
 
 **Copy reservation:**
@@ -68,9 +67,11 @@ proposed (no counter-offers). Both nullable in the DB; if both are present, `Due
   with row locking). If any is not, Accept fails with 409 and the exchange stays `Pending`. Otherwise all become
   `Reserved`.
 - On **Completed** or **Cancelled (from Accepted)**, copies return to `Available`.
-- `Exchanged` is **unused** (it implies a permanent transfer). `Inactive` means the owner hid the listing.
-- Only `Available` copies can be proposed. A copy that is `Reserved` or `Inactive` cannot be edited into a
-  different game/console and cannot be deleted while in an `Accepted` exchange.
+- During an accepted exchange, either participant may confirm early. Only their offered copies become
+  `Exchanged`, an intermediate receipt marker. The other side stays `Reserved`. The second distinct confirmation
+  atomically completes the exchange and releases all copies. Retries are idempotent. Ownership never changes.
+- Only `Available` copies can be proposed. Active copies (`Reserved` or `Exchanged`) are protected against
+  changes and deletion. `Inactive` means the owner hid the listing. Its game and console cannot be changed.
 - "Conflicting active exchanges" = other `Accepted` exchanges containing the same copy.
 
 **Overdue** is derived (`Accepted` and `DueDate < now`); it is not a status.
@@ -99,10 +100,10 @@ proposed (no counter-offers). Both nullable in the DB; if both are present, `Due
   self-review. After creating a review, `User.Rating = ROUND(AVG(Rating), 2)` over reviews received, in the same
   transaction.
 - **Chat:**
-  - An exchange-linked conversation is created together with the proposal (`ExchangeId` set).
-  - "Enviar mensaje" from a profile finds-or-creates a direct conversation between the pair with
-    `ExchangeId = NULL`. The DB has no unique constraint on the pair, so the application prevents duplicates
-    (locking/retry-safe).
+  - Each pair shares one conversation across direct messages and every proposal in either direction. The first
+    row is its stable ID. Earlier conversation IDs remain valid for messages, read state and notifications.
+    Exchange membership comes from the proposer and receiver on each exchange. Creating a proposal or starting
+    a chat finds or creates the same pair under ordered user locks. Each proposal retains its own lifecycle.
   - Transport is REST. The open chat screen polls for new messages at a modest interval; an FCM push triggers a
     refresh. No WebSocket/SignalR.
   - Read state: opening a conversation marks the other participant's messages as read.
@@ -184,8 +185,8 @@ CREATE TABLE UserDevice (
 If a token is registered by a different user (shared device), reassign the row to the current user.
 
 Until items 1–2 are approved: hide the neighborhood text and treat every user as searchable; the registration
-screen shows no neighborhood field. Until item 3 is approved: implement in-app notifications only and stub FCM
-registration behind the interface.
+screen shows no neighborhood field. Push device registrations are stored server-side in Firestore using the approved alternative. The proposed
+MySQL UserDevice table is not used. The MySQL inbox remains the source for notification history and read state.
 
 ## 7. Remote Config parameters
 
@@ -200,3 +201,10 @@ registration behind the interface.
 
 Compiled-in defaults are used when Firebase is unavailable. The backend independently enforces any limit that
 matters (e.g. maximum duration, maximum search radius).
+
+
+## 8. Solicitud del usuario — 7 de diciembre de 2026
+
+Se autoriza agregar **Chats** a la barra principal, entre Intercambios y Perfil, con acceso propio al listado de conversaciones. Se conserva el acceso contextual desde juegos/intercambios. Los identificadores de navegación existentes 0–4 permanecen estables; Chats usa 5. Se pospone Firebase por instrucción expresa del usuario; esta prueba usa la API y MySQL de desarrollo con Docker. El catálogo adjunto por el usuario ya está incluido en `backend/seed/catalog.sql` como upsert reutilizable; no se aplican sus INSERT sin protección sobre una base existente.
+
+En las cinco pestañas Inicio, Buscar, Mis juegos, Intercambios y Chats, un deslizamiento hacia la izquierda avanza una posición y hacia la derecha retrocede. Los extremos tienen tope. Perfil conserva acceso por toque. El gesto del sistema desde el borde mantiene la navegación Atrás.

@@ -1,25 +1,32 @@
 package ucb.playswap.feature.chat.presentation.screen
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.jetbrains.compose.resources.painterResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 import playswap.shared.generated.resources.*
 import ucb.playswap.core.theme.*
+import ucb.playswap.feature.chat.domain.model.ChatRules
+import ucb.playswap.feature.chat.presentation.viewmodel.ChatViewModel
 import ucb.playswap.feature.home.presentation.screen.PlaySwapBottomNav
 
 @Composable
@@ -29,144 +36,99 @@ fun ChatScreen(
     onNavigateToSearch: () -> Unit,
     onNavigateToMyGames: () -> Unit,
     onNavigateToExchanges: () -> Unit,
-    onNavigateToProfile: () -> Unit
+    onNavigateToProfile: () -> Unit,
+    conversationId: Long = 0, peerId: Long = 0, exchangeId: Long = 0,
+    vm: ChatViewModel = koinViewModel(),
+    onRelatedExchanges: (Long) -> Unit = {},
+    onNavigateToChats: () -> Unit = {}
 ) {
-    var text by remember { mutableStateOf("") }
-
+    val state by vm.state.collectAsStateWithLifecycle()
+    val sendLabel = stringResource(Res.string.chat_send)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val list = rememberLazyListState()
+    LaunchedEffect(vm, lifecycle, conversationId, peerId, exchangeId) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.observe(conversationId, peerId, exchangeId) }
+    }
+    LaunchedEffect(vm) { vm.effects.collect { list.animateScrollToItem(0) } }
+    val newest = state.messages.firstOrNull()?.id
+    LaunchedEffect(newest) { if (list.firstVisibleItemIndex <= 1) list.animateScrollToItem(0) }
     Scaffold(
         topBar = {
-            Surface(color = Color(0xFF0B0B0F)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onBack) {
-                            BackIcon(modifier = Modifier.size(20.dp), color = Color.White)
-                        }
-                        Image(
-                            painter = painterResource(Res.drawable.sofia_avatar),
-                            contentDescription = "Sofía Avatar",
-                            modifier = Modifier.size(40.dp).clip(CircleShape),
-                            contentScale = ContentScale.Crop
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text("Sofía Valenzuela", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 16.sp)
-                            Text("Activa ahora", fontSize = 12.sp, color = Color(0xFF00D9A6))
-                        }
+            Surface(color = MaterialTheme.colorScheme.background) {
+                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack) { BackIcon(Modifier.size(20.dp), MaterialTheme.colorScheme.onBackground) }
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(40.dp)) {
+                        Box(contentAlignment = Alignment.Center) { Text(state.conversation?.counterpartName?.take(1).orEmpty()) }
                     }
-                    IconButton(onClick = {}) {
-                        MoreVertIcon(modifier = Modifier.size(20.dp), color = Color.White)
+                    Spacer(Modifier.width(12.dp))
+                    Text(state.conversation?.counterpartName ?: stringResource(Res.string.chat),
+                        modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    state.conversation?.let { thread ->
+                        TextButton(modifier = Modifier.testTag("chat.related"), onClick = { onRelatedExchanges(thread.counterpartId) }) {
+                            Text(stringResource(Res.string.bottom_exchanges))
+                        }
                     }
                 }
             }
         },
         bottomBar = {
-            Column(modifier = Modifier.navigationBarsPadding()) {
-                // Input Bar placed correctly right above bottom nav
-                Row(
-                    modifier = Modifier.fillMaxWidth().background(Color(0xFF0B0B0F)).padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = {}) {
-                        AddIcon(modifier = Modifier.size(20.dp), color = Color.White)
-                    }
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { text = it },
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text("Escribe un mensaje...", color = Color(0xFFA3A3C2)) },
+            Column(Modifier.navigationBarsPadding().imePadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(value = state.draft, onValueChange = vm::draft,
+                        modifier = Modifier.weight(1f).testTag("chat.draft"), maxLines = 4,
+                        placeholder = { Text(stringResource(Res.string.chat_placeholder)) },
                         shape = RoundedCornerShape(24.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color(0xFF00D9A6),
-                            unfocusedBorderColor = Color(0xFF282834),
-                            focusedContainerColor = Color(0xFF121218),
-                            unfocusedContainerColor = Color(0xFF121218)
-                        )
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    IconButton(onClick = { text = "" }) {
-                        SendIcon(modifier = Modifier.size(22.dp), color = Color(0xFF00D9A6))
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = MaterialTheme.colorScheme.secondary))
+                    Spacer(Modifier.width(8.dp))
+                    IconButton(onClick = vm::send, modifier = Modifier.testTag("chat.send").semantics { contentDescription = sendLabel },
+                        enabled = state.conversation != null && !state.sending && ChatRules.valid(state.draft)) {
+                        if (state.sending) CircularProgressIndicator(Modifier.size(22.dp))
+                        else SendIcon(modifier = Modifier.size(22.dp), color = MaterialTheme.colorScheme.secondary)
                     }
                 }
-                PlaySwapBottomNav(
-                    currentTab = 3,
-                    onTabSelected = { tab ->
-                        when (tab) {
-                            0 -> onNavigateToHome()
-                            1 -> onNavigateToSearch()
-                            2 -> onNavigateToMyGames()
-                            3 -> onNavigateToExchanges()
-                            4 -> onNavigateToProfile()
-                        }
-                    }
-                )
+                PlaySwapBottomNav(currentTab = 5, onTabSelected = { tab -> when (tab) {
+                    0 -> onNavigateToHome(); 1 -> onNavigateToSearch(); 2 -> onNavigateToMyGames()
+                    3 -> onNavigateToExchanges(); 4 -> onNavigateToProfile()
+
+                        5 -> onNavigateToChats()
+                    } })
             }
-        },
-        containerColor = Color(0xFF0B0B0F)
+        }, containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Meetup banner
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF121218)),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8B5CF6))
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("¿Listos para acordar el punto?", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 14.sp)
-                        Text("Proponer lugar de encuentro en Cochabamba", fontSize = 12.sp, color = Color(0xFFA3A3C2))
-                    }
-                    Button(
-                        onClick = {},
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6))
-                    ) {
-                        Text("Acordar", fontSize = 12.sp, color = Color.White)
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            (state.sendError ?: state.error)?.let { error -> Row(Modifier.padding(horizontal = 16.dp).testTag("chat.error")) {
+                FailureText(error)
+            } }
+            if (!state.loading && state.error == null && state.sendError == null && state.conversation != null && state.messages.isEmpty()) {
+                Text(stringResource(Res.string.chat_empty), Modifier.padding(16.dp))
+            }
+            LazyColumn(Modifier.fillMaxSize().testTag("chat.messages"), state = list, reverseLayout = true,
+                contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(state.messages, key = { it.id }) { message ->
+                    ChatMessageBubble(message.content, messageTime(message.sentAt), message.isMine,
+                        if (message.isMine) stringResource(if (message.isRead) Res.string.chat_read else Res.string.chat_sent) else null)
+                }
+                if (state.hasOlder) item {
+                    TextButton(onClick = vm::older, enabled = !state.loadingHistory, modifier = Modifier.testTag("chat.older")) {
+                        Text(stringResource(Res.string.chat_older))
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Messages
-            ChatMessageBubble("¡Hola Mateo! Sí, tengo el Elden Ring disponible para intercambio. Me interesa mucho tu God of War.", "10:02 AM", isUser = false)
-            ChatMessageBubble("Buenísimo. ¿Qué te parece si nos encontramos en el Plaza de Cala Cala o por el Cine Center de la Oquendo?", "10:05 AM", isUser = true)
-            ChatMessageBubble("El Cine Center me queda perfecto por las tardes. ¿Puedes hoy a las 5:30 PM?", "10:07 AM", isUser = false)
         }
     }
 }
 
 @Composable
-fun ChatMessageBubble(message: String, time: String, isUser: Boolean) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
-    ) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = if (isUser) Color(0xFF00D9A6).copy(alpha = 0.2f) else Color(0xFF181818),
-            border = if (isUser) androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00D9A6)) else null
-        ) {
-            Text(
-                message,
-                modifier = Modifier.padding(14.dp),
-                fontSize = 14.sp,
-                color = Color.White,
-                lineHeight = 20.sp
-            )
+fun ChatMessageBubble(message: String, time: String, isUser: Boolean, status: String? = null) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (isUser) Alignment.End else Alignment.Start) {
+        Surface(shape = RoundedCornerShape(16.dp), modifier = Modifier.widthIn(max = 320.dp),
+            color = if (isUser) MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surface,
+            border = if (isUser) BorderStroke(1.dp, MaterialTheme.colorScheme.secondary) else null) {
+            Text(message, Modifier.padding(14.dp), fontSize = 14.sp, lineHeight = 20.sp)
         }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(time, fontSize = 10.sp, color = Color(0xFFA3A3C2))
+        Spacer(Modifier.height(4.dp))
+        Text(if (status == null) time else "$time · $status", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

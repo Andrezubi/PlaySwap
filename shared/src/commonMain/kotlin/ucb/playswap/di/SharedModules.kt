@@ -6,7 +6,6 @@ fun sharedModules(): List<Module> {
     return listOf(
         platformModule(),
         networkModule,
-        databaseModule,
         dataModule,
         domainModule,
         presentationModule

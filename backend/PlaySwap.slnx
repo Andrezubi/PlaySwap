@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="PlaySwap.Api/PlaySwap.Api.csproj" />
+  <Project Path="PlaySwap.Application/PlaySwap.Application.csproj" />
+  <Project Path="PlaySwap.Domain/PlaySwap.Domain.csproj" />
+  <Project Path="PlaySwap.Infrastructure/PlaySwap.Infrastructure.csproj" />
+  <Project Path="PlaySwap.Tests/PlaySwap.Tests.csproj" />
+</Solution>

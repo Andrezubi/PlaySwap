@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "124333961962",
-    "project_id": "dispositivos-moviles-23f66",
-    "storage_bucket": "dispositivos-moviles-23f66.firebasestorage.app"
+    "project_number": "782197102503",
+    "project_id": "playswap-86ae5",
+    "storage_bucket": "playswap-86ae5.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:124333961962:android:d48a1dbad3bd85c3bfdd93",
+        "mobilesdk_app_id": "1:782197102503:android:d7f7b7e27670546cc14882",
         "android_client_info": {
           "package_name": "ucb.playswap"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBm3MAIcnQLjdNtRzhZRFicENpms6idiPU"
+          "current_key": "AIzaSyBu1inNCf002ElBWOrf2umfpqNAjcx6eNQ"
         }
       ],
       "services": {

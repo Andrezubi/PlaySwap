@@ -1,5 +1,7 @@
 package ucb.playswap.core.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -22,12 +24,22 @@ private val PlaySwapFigmaColorPalette = darkColorScheme(
     onError = Color(0xFFFFFFFF)
 )
 
+private val playSwapLight = lightColorScheme(
+    primary = Color(0xFF693AC2), secondary = Color(0xFF00785D), onSecondary = Color.White,
+    background = Color(0xFFFAF9FC), onBackground = Color(0xFF16151C),
+    surface = Color.White, onSurface = Color(0xFF16151C),
+    surfaceVariant = Color(0xFFF0EDF5), onSurfaceVariant = Color(0xFF514D60),
+    outlineVariant = Color(0xFFCBC6D5)
+)
+
 @Composable
 fun PlaySwapTheme(
+    language: String? = null,
+    dark: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = PlaySwapFigmaColorPalette,
-        content = content
-    )
+    val colors = if (dark) PlaySwapFigmaColorPalette else playSwapLight
+    MaterialTheme(colorScheme = colors) {
+        if (language == null) content() else AppLanguage(language, content)
+    }
 }

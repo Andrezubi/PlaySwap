@@ -16,11 +16,19 @@ kotlin {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.firebase.config)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.11.1")
+    debugImplementation("androidx.compose.ui:ui-test-manifest:1.11.1")
+    androidTestImplementation(libs.koin.core)
+    androidTestImplementation(libs.androidx.testExt.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation("androidx.test:runner:1.7.0")
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
-    implementation(platform("com.google.firebase:firebase-bom:34.4.0"))
+    implementation(platform(libs.firebase.bom))
     implementation("com.google.firebase:firebase-firestore")
 
     implementation(libs.compose.runtime)
@@ -42,6 +50,9 @@ android {
         applicationId = "ucb.playswap"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders["playSwapApiUrl"] = providers.gradleProperty("playSwapApiUrl").orElse("https://vertical-bucket-oxymoron.ngrok-free.dev/").get()
+        manifestPlaceholders["playSwapFallbackApiUrl"] = providers.gradleProperty("playSwapFallbackApiUrl").orElse("http://127.0.0.1:5080/").get()
         versionCode = 1
         versionName = "1.0"
     }
@@ -53,6 +64,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders["playSwapApiUrl"] = providers.gradleProperty("playSwapApiUrl").orElse("https://vertical-bucket-oxymoron.ngrok-free.dev/").get()
+            manifestPlaceholders["playSwapFallbackApiUrl"] = providers.gradleProperty("playSwapFallbackApiUrl").orElse("http://127.0.0.1:5080/").get()
+        }
         release {
             isMinifyEnabled = false
 

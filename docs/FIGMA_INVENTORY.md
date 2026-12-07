@@ -2,6 +2,28 @@
 
 Inventario completo de pantallas, componentes y recursos extraídos de `Figma_Complete_Export`.
 
+## Referencia para la defensa del 7 de diciembre
+
+La exportación oficial permanece en el historial de este mismo repositorio, en el commit `24c5f38adaf1bb0af0f8adb65e7621518c10b148`. El manifiesto identifica el archivo Figma `gJWnFxERiSgD7f7PlCiXMW`. Se recuperaron las 17 pantallas PNG @2x y los 17 SHA-256 coincidieron con el manifiesto. Se puede abrir la referencia desde GitHub o reproducir la extracción local. [Pantallas originales](https://github.com/Andrezubi/PlaySwap/tree/24c5f38adaf1bb0af0f8adb65e7621518c10b148/Figma_Complete_Export/01_Screens/PNG) · [Manifiesto](https://github.com/Andrezubi/PlaySwap/blob/24c5f38adaf1bb0af0f8adb65e7621518c10b148/Figma_Complete_Export/MANIFEST.json)
+
+```powershell
+git archive --format=zip --output=build/figma-frames.zip 24c5f38 Figma_Complete_Export/01_Screens/PNG
+Expand-Archive build/figma-frames.zip build/figma-review -Force
+```
+
+| Frame del equipo | Pantalla Android | Correspondencia observada en el recorrido |
+|---|---|---|
+| 16 · Login | `AuthScreens.kt / LoginScreen` | Marca, correo, contraseña y botón degradado. La recuperación se omite según decisiones §1. |
+| 05 · Home y 12 · Search | `HomeScreens.kt` | Saludo, campana y barra inferior en Inicio. Buscar muestra campo, filtros, carátula y propietario. El hito usa el catálogo de copias disponibles. La sección completa de coincidencias cercanas y los filtros por GPS siguen en el backlog. |
+| 06 · Match detail | `GameScreens.kt / MatchDetailScreen` | Propietaria, porcentaje, dos bibliotecas, deseos y acción principal. El estado de presencia se omite según §1. |
+| 07 · Request form | `ExchangeScreens.kt / RequestFormScreen` | Duración en chips, selección de copias y envío. El modo es intercambio temporal y los valores llegan de Remote Config. |
+| 08 · Request sent | `ExchangeScreens.kt / RequestSentScreen` | Check, confirmación y regreso a Inicio. |
+| 10 · Exchanges list | `ExchangeScreens.kt / ExchangesListScreen` | Tres pestañas, contraparte, copias y estado. El tiempo restante depende del vencimiento real. |
+| 13 · Profile y 15 · Settings | `ProfileScreens.kt` | Nombre y estadísticas de la cuenta, consolas, preferencias y cierre de sesión. Las filas de idioma y tema y el contador de deseados siguen §1. |
+| Campana del frame 05 | `NotificationsScreen.kt` | La bandeja del producto amplía la campana. El export de 17 frames termina sin una pantalla específica de bandeja. |
+
+La comparación cubre jerarquía, acciones y recursos del recorrido. Las capturas muestran datos y dimensiones reales del emulador. La vista de búsqueda existente dispone los chips en una fila desplazable y la lista de intercambios usa la tarjeta de Compose del equipo. La tabla documenta la correspondencia funcional y visual a ese nivel. [Comparación de pantallas](evidence/figma-android.jpg) · [Bandejas de ambas cuentas](evidence/bandejas.jpg)
+
 ## 1. Páginas y Pantallas (`01_Screens/PNG/`)
 
 | # | Frame / Pantalla | Archivo PNG | Propósito / Descripción |
