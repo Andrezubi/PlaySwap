@@ -1,69 +1,85 @@
 package ucb.playswap.navigation
 
-import androidx.compose.runtime.*
 import androidx.compose.foundation.isSystemInDarkTheme
-import org.koin.compose.viewmodel.koinViewModel
-import ucb.playswap.feature.profile.presentation.viewmodel.PreferencesViewModel
-import ucb.playswap.feature.profile.domain.AppTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.NavDestination.Companion.hasRoute
-import kotlinx.coroutines.launch
-import org.koin.compose.koinInject
-import ucb.playswap.core.network.Session
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import org.koin.compose.viewmodel.koinViewModel
 import ucb.playswap.core.theme.PlaySwapTheme
-import ucb.playswap.feature.auth.presentation.screen.*
+import ucb.playswap.feature.auth.presentation.screen.ConsoleSelectionScreen
+import ucb.playswap.feature.auth.presentation.screen.LoginScreen
+import ucb.playswap.feature.auth.presentation.screen.ProfileCreationScreen
+import ucb.playswap.feature.auth.presentation.screen.SplashScreen
+import ucb.playswap.feature.auth.presentation.screen.WelcomeScreen
+import ucb.playswap.feature.auth.presentation.viewmodel.AppSessionEvent
+import ucb.playswap.feature.auth.presentation.viewmodel.AppSessionViewModel
 import ucb.playswap.feature.chat.presentation.screen.ChatScreen
-import ucb.playswap.feature.exchange.presentation.screen.*
-import ucb.playswap.feature.game.presentation.screen.*
-import ucb.playswap.feature.home.presentation.screen.*
-import ucb.playswap.feature.profile.presentation.screen.*
+import ucb.playswap.feature.exchange.presentation.screen.ExchangesListScreen
+import ucb.playswap.feature.exchange.presentation.screen.RequestFormScreen
+import ucb.playswap.feature.exchange.presentation.screen.RequestSentScreen
+import ucb.playswap.feature.game.presentation.screen.AddGameScreen
+import ucb.playswap.feature.game.presentation.screen.MatchDetailScreen
+import ucb.playswap.feature.notification.presentation.screen.NotificationsScreen
+import ucb.playswap.feature.profile.domain.AppTheme
+import ucb.playswap.feature.profile.presentation.screen.ProfileScreen
+import ucb.playswap.feature.profile.presentation.screen.RatingScreen
+import ucb.playswap.feature.profile.presentation.screen.SettingsScreen
+import ucb.playswap.feature.profile.presentation.viewmodel.PreferencesViewModel
 
 @Composable
 fun AppNavHost(
     navController: NavHostController = rememberNavController()
 ) {
-    val session = koinInject<Session>()
+    val sessionVm = koinViewModel<AppSessionViewModel>()
+    val sessionState by sessionVm.state.collectAsStateWithLifecycle()
     val preferencesVm = koinViewModel<PreferencesViewModel>()
     val saved by preferencesVm.preferences.collectAsStateWithLifecycle()
     val preferences = saved ?: return
-    val token by session.token.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     val entry by navController.currentBackStackEntryAsState()
     val destination = entry?.destination
-    var restored by remember(session) { mutableStateOf(false) }
-    LaunchedEffect(session) {
-        session.restore()
-        restored = true
+
+    LaunchedEffect(sessionVm) {
+        sessionVm.onEvent(AppSessionEvent.OnRestore)
     }
-    if (!restored) return
-    LaunchedEffect(token, destination) {
-        if (token == null && destination != null && !destination.hasRoute<NavRoute.Splash>() &&
+    if (!sessionState.restored) return
+
+    LaunchedEffect(sessionState.token, destination) {
+        if (sessionState.token == null && destination != null && !destination.hasRoute<NavRoute.Splash>() &&
             !destination.hasRoute<NavRoute.Welcome>() && !destination.hasRoute<NavRoute.Login>() &&
-            !destination.hasRoute<NavRoute.ConsoleSelection>() && !destination.hasRoute<NavRoute.ProfileCreation>()) {
+            !destination.hasRoute<NavRoute.ConsoleSelection>() && !destination.hasRoute<NavRoute.ProfileCreation>()
+        ) {
             navController.navigate(NavRoute.Login) { popUpTo(navController.graph.id) { inclusive = true } }
         }
     }
-    PlaySwapTheme(language = preferences.language, dark = when (preferences.theme) {
-        AppTheme.System -> isSystemInDarkTheme()
-        AppTheme.Dark -> true
-        AppTheme.Light -> false
-    }) {
+
+    PlaySwapTheme(
+        language = preferences.language,
+        dark = when (preferences.theme) {
+            AppTheme.System -> isSystemInDarkTheme()
+            AppTheme.Dark -> true
+            AppTheme.Light -> false
+        }
+    ) {
         NavHost(
             navController = navController,
             startDestination = NavRoute.Splash
         ) {
             composable<NavRoute.Splash> {
                 SplashScreen(
-                    onNavigateToWelcome = { scope.launch {
-                        val route: NavRoute = if (session.token.value == null) NavRoute.Welcome else NavRoute.HomeFeed
-                        navController.navigate(route) { popUpTo<NavRoute.Splash> { inclusive = true } }
-                    } }
+                    onNavigateToWelcome = {
+                        navController.navigate(NavRoute.Welcome) { popUpTo<NavRoute.Splash> { inclusive = true } }
+                    },
+                    onNavigateToHome = {
+                        navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.Splash> { inclusive = true } }
+                    }
                 )
             }
             composable<NavRoute.Welcome> {
@@ -74,7 +90,9 @@ fun AppNavHost(
             }
             composable<NavRoute.Login> {
                 LoginScreen(
-                    onLoginSuccess = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.Login> { inclusive = true } } },
+                    onLoginSuccess = {
+                        navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.Login> { inclusive = true } }
+                    },
                     onNavigateToRegister = { navController.navigate(NavRoute.ConsoleSelection) }
                 )
             }
@@ -85,11 +103,13 @@ fun AppNavHost(
             }
             composable<NavRoute.ProfileCreation> {
                 ProfileCreationScreen(
-                    onProfileCreated = { navController.navigate(NavRoute.Login) { popUpTo<NavRoute.Welcome> { inclusive = true } } }
+                    onProfileCreated = {
+                        navController.navigate(NavRoute.Login) { popUpTo<NavRoute.Welcome> { inclusive = true } }
+                    }
                 )
             }
             composable<NavRoute.Notifications> {
-                ucb.playswap.feature.notification.presentation.NotificationsScreen(
+                NotificationsScreen(
                     onOpenConversation = { navController.navigate(NavRoute.Chat(conversationId = it)) },
                     onBack = { navController.popBackStack() }
                 )
@@ -145,7 +165,9 @@ fun AppNavHost(
                 ChatScreen(
                     onNavigateToChats = { navController.openMainTab(5) },
                     onRelatedExchanges = { navController.navigate(NavRoute.RelatedExchanges(it)) },
-                    conversationId = route.conversationId, peerId = route.peerId, exchangeId = route.exchangeId,
+                    conversationId = route.conversationId,
+                    peerId = route.peerId,
+                    exchangeId = route.exchangeId,
                     onBack = { navController.popBackStack() },
                     onNavigateToHome = { navController.openMainTab(0) },
                     onNavigateToSearch = { navController.openMainTab(1) },
@@ -174,9 +196,10 @@ fun AppNavHost(
             composable<NavRoute.Settings> {
                 SettingsScreen(
                     onNavigateToChats = { navController.openMainTab(5) },
-                    preferences = preferences, preferencesVm = preferencesVm,
+                    preferences = preferences,
+                    preferencesVm = preferencesVm,
                     onBack = { navController.popBackStack() },
-                    onLogout = { scope.launch { session.save(null) } },
+                    onLogout = { sessionVm.onEvent(AppSessionEvent.OnLogout) },
                     onNavigateToHome = { navController.openMainTab(0) },
                     onNavigateToSearch = { navController.openMainTab(1) },
                     onNavigateToMyGames = { navController.openMainTab(2) },

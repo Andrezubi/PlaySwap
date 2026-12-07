@@ -1,70 +1,138 @@
 package ucb.playswap.feature.auth.presentation.screen
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.jetbrains.compose.resources.stringResource
-import ucb.playswap.core.theme.FailureText
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import edu.ucb.ds.components.buttons.PrimaryButton
+import edu.ucb.ds.components.cards.PrimaryCard
+import edu.ucb.ds.components.labels.BrandLogoHeader
+import edu.ucb.ds.components.textfields.PrimaryTextField
+import edu.ucb.ds.icons.CheckIcon
+import edu.ucb.ds.icons.EyeIcon
+import edu.ucb.ds.icons.EyeOffIcon
+import edu.ucb.ds.icons.GamePadIcon
+import edu.ucb.ds.icons.PersonIcon
+import edu.ucb.ds.icons.PinIcon
+import edu.ucb.ds.theme.PlaySwapDsTheme
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import playswap.shared.generated.resources.*
-import ucb.playswap.core.theme.GamePadIcon
-import ucb.playswap.core.theme.PersonIcon
-import ucb.playswap.core.theme.*
+import ucb.playswap.core.theme.FailureText
+import ucb.playswap.feature.auth.presentation.viewmodel.AuthEffect
 import ucb.playswap.feature.auth.presentation.viewmodel.AuthEvent
 import ucb.playswap.feature.auth.presentation.viewmodel.AuthViewModel
+import ucb.playswap.feature.auth.presentation.viewmodel.ConsoleSelectionEffect
+import ucb.playswap.feature.auth.presentation.viewmodel.ConsoleSelectionEvent
+import ucb.playswap.feature.auth.presentation.viewmodel.ConsoleSelectionViewModel
+import ucb.playswap.feature.auth.presentation.viewmodel.ProfileCreationEffect
+import ucb.playswap.feature.auth.presentation.viewmodel.ProfileCreationEvent
+import ucb.playswap.feature.auth.presentation.viewmodel.ProfileCreationViewModel
+import ucb.playswap.feature.auth.presentation.viewmodel.SplashEffect
+import ucb.playswap.feature.auth.presentation.viewmodel.SplashEvent
+import ucb.playswap.feature.auth.presentation.viewmodel.SplashViewModel
+import ucb.playswap.feature.auth.presentation.viewmodel.WelcomeEffect
+import ucb.playswap.feature.auth.presentation.viewmodel.WelcomeEvent
+import ucb.playswap.feature.auth.presentation.viewmodel.WelcomeViewModel
 
 @Composable
 fun SplashScreen(
-    onNavigateToWelcome: () -> Unit
+    onNavigateToWelcome: () -> Unit,
+    onNavigateToHome: () -> Unit = onNavigateToWelcome,
+    viewModel: SplashViewModel = koinViewModel()
 ) {
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(2000)
-        onNavigateToWelcome()
+    val colors = PlaySwapDsTheme.colors
+    val typography = PlaySwapDsTheme.typography
+    val spacing = PlaySwapDsTheme.spacing
+
+    LaunchedEffect(viewModel) {
+        viewModel.onEvent(SplashEvent.OnStart)
     }
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                SplashEffect.NavigateToWelcome -> onNavigateToWelcome()
+                SplashEffect.NavigateToHome -> onNavigateToHome()
+            }
+        }
+    }
+
     Box(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.fillMaxSize().background(colors.background),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(PlaySwapDsTheme.shapes.card)
+                    .background(colors.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
-                GamePadIcon(modifier = Modifier.size(32.dp), color = MaterialTheme.colorScheme.secondary)
+                GamePadIcon(modifier = Modifier.size(32.dp), color = colors.secondary)
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.large))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Play", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-                Text("Swap", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+                Text("Play", style = typography.display, color = colors.onBackground)
+                Text("Swap", style = typography.display, color = colors.secondary)
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text("COCHABAMBA", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 2.sp)
+            Spacer(modifier = Modifier.height(spacing.small))
+            Text(
+                "COCHABAMBA",
+                style = typography.label,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurfaceVariant,
+                letterSpacing = 2.sp
+            )
         }
 
         Box(
-            modifier = Modifier.fillMaxSize().padding(bottom = 32.dp),
+            modifier = Modifier.fillMaxSize().padding(bottom = spacing.xxxLarge),
             contentAlignment = Alignment.BottomCenter
         ) {
-            Text(stringResource(Res.string.version_city), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                stringResource(Res.string.version_city),
+                style = typography.label,
+                color = colors.onSurfaceVariant
+            )
         }
     }
 }
@@ -72,37 +140,37 @@ fun SplashScreen(
 @Composable
 fun WelcomeScreen(
     onNavigateToLogin: () -> Unit,
-    onNavigateToRegister: () -> Unit
+    onNavigateToRegister: () -> Unit,
+    viewModel: WelcomeViewModel = koinViewModel()
 ) {
+    val colors = PlaySwapDsTheme.colors
+    val typography = PlaySwapDsTheme.typography
+    val spacing = PlaySwapDsTheme.spacing
+    val shapes = PlaySwapDsTheme.shapes
+
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                WelcomeEffect.NavigateToLogin -> onNavigateToLogin()
+                WelcomeEffect.NavigateToRegister -> onNavigateToRegister()
+            }
+        }
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+        color = colors.background
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(spacing.xLarge),
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Box(
-                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center
-                ) {
-                    GamePadIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.secondary)
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Play", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-                        Text("Swap", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
-                    }
-                    Text("COCHABAMBA", fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 1.5.sp)
-                }
-            }
+            BrandLogoHeader()
 
             Column(
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -113,8 +181,8 @@ fun WelcomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(260.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .clip(shapes.cardLarge)
+                        .background(colors.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
@@ -125,53 +193,55 @@ fun WelcomeScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(spacing.xxLarge))
 
                 Text(
                     text = stringResource(Res.string.welcome_title),
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    style = typography.heading,
+                    color = colors.onBackground,
                     lineHeight = 32.sp
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(spacing.cardInner))
 
                 Text(
                     text = stringResource(Res.string.welcome_intro),
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 20.sp
+                    style = typography.body,
+                    color = colors.onSurfaceVariant
                 )
             }
 
             Column(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = spacing.large),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                val gradientButtonBrush = Brush.horizontalGradient(
-                    colors = listOf(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.primary)
+                PrimaryButton(
+                    label = stringResource(Res.string.get_started),
+                    onClick = { viewModel.onEvent(WelcomeEvent.OnGetStarted) },
+                    height = 54.dp,
+                    shape = shapes.buttonLarge,
+                    fontSize = 16.sp
                 )
-                Button(
-                    onClick = onNavigateToRegister,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(gradientButtonBrush),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
-                ) {
-                    Text(stringResource(Res.string.get_started), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(spacing.large))
 
                 Row(
-                    modifier = Modifier.testTag("welcome.login").clickable { onNavigateToLogin() },
+                    modifier = Modifier
+                        .testTag("welcome.login")
+                        .clickable { viewModel.onEvent(WelcomeEvent.OnSignIn) },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(stringResource(Res.string.has_account), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(Res.string.sign_in), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+                    Text(
+                        stringResource(Res.string.has_account),
+                        style = typography.body,
+                        color = colors.onSurfaceVariant
+                    )
+                    Text(
+                        stringResource(Res.string.sign_in),
+                        style = typography.body,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.secondary
+                    )
                 }
             }
         }
@@ -185,126 +255,118 @@ fun LoginScreen(
     onNavigateToRegister: () -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var email by remember { mutableStateOf("") }
-    var pass by remember { mutableStateOf("") }
-    var passwordVisible by remember { mutableStateOf(false) }
+    val colors = PlaySwapDsTheme.colors
+    val typography = PlaySwapDsTheme.typography
+    val spacing = PlaySwapDsTheme.spacing
+    val shapes = PlaySwapDsTheme.shapes
 
-    LaunchedEffect(viewModel) { viewModel.success.collect { onLoginSuccess() } }
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                AuthEffect.NavigateToHome -> onLoginSuccess()
+                AuthEffect.NavigateToRegister -> onNavigateToRegister()
+            }
+        }
+    }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
         Column(
-            modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp).verticalScroll(rememberScrollState()),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(spacing.xLarge)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Box(
-                        modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        GamePadIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.secondary)
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Play", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-                            Text("Swap", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
-                        }
-                        Text("COCHABAMBA", fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 1.5.sp)
-                    }
-                }
+                BrandLogoHeader()
 
                 Spacer(modifier = Modifier.height(36.dp))
-                Text(stringResource(Res.string.welcome_back), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    stringResource(Res.string.welcome_back),
+                    style = typography.headingLarge,
+                    color = colors.onBackground
+                )
+                Spacer(modifier = Modifier.height(spacing.medium))
                 Text(
                     stringResource(Res.string.welcome_desc),
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 20.sp,
+                    style = typography.body,
+                    color = colors.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(spacing.xxLarge))
 
-                Text(stringResource(Res.string.email), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
+                Text(
+                    stringResource(Res.string.email),
+                    style = typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Spacer(modifier = Modifier.height(6.dp))
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    modifier = Modifier.testTag("login.email").fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.secondary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                    )
+                PrimaryTextField(
+                    value = state.email,
+                    onValueChange = { viewModel.onEvent(AuthEvent.OnEmailChanged(it)) },
+                    modifier = Modifier.testTag("login.email"),
+                    shape = shapes.input
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(spacing.large))
 
-                Text(stringResource(Res.string.password), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
+                Text(
+                    stringResource(Res.string.password),
+                    style = typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Spacer(modifier = Modifier.height(6.dp))
-                OutlinedTextField(
-                    value = pass,
-                    visualTransformation = if (passwordVisible) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                    onValueChange = { pass = it },
+                PrimaryTextField(
+                    value = state.password,
+                    visualTransformation = if (state.passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    onValueChange = { viewModel.onEvent(AuthEvent.OnPasswordChanged(it)) },
                     trailingIcon = {
-                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                            if (passwordVisible) {
-                                EyeIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.secondary)
+                        IconButton(onClick = { viewModel.onEvent(AuthEvent.OnTogglePasswordVisibility) }) {
+                            if (state.passwordVisible) {
+                                EyeIcon(modifier = Modifier.size(20.dp), color = colors.secondary)
                             } else {
-                                EyeOffIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                EyeOffIcon(modifier = Modifier.size(20.dp), color = colors.onSurfaceVariant)
                             }
                         }
                     },
-                    modifier = Modifier.testTag("login.password").fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.secondary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                    )
+                    modifier = Modifier.testTag("login.password"),
+                    shape = shapes.input
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(spacing.cardInner))
                 state.error?.let { FailureText(it) }
             }
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 32.dp, bottom = 16.dp)) {
-                val gradientButtonBrush = Brush.horizontalGradient(
-                    colors = listOf(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.primary)
-                )
-                Button(
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(top = spacing.xxxLarge, bottom = spacing.large)
+            ) {
+                PrimaryButton(
+                    label = stringResource(Res.string.login),
                     enabled = !state.isLoading,
-                    onClick = { viewModel.emitEvent(AuthEvent.OnLogin(email, pass)) },
-                    modifier = Modifier.testTag("login.submit")
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(gradientButtonBrush),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
-                ) {
-                    Text(stringResource(Res.string.login), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                }
+                    onClick = { viewModel.onEvent(AuthEvent.OnSubmitLogin) },
+                    modifier = Modifier.testTag("login.submit"),
+                    height = 54.dp,
+                    shape = shapes.buttonLarge,
+                    fontSize = 16.sp
+                )
 
-                Spacer(modifier = Modifier.height(16.dp))
-                TextButton(onClick = onNavigateToRegister) {
-                    Text(stringResource(Res.string.create_account), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+                Spacer(modifier = Modifier.height(spacing.large))
+                TextButton(onClick = { viewModel.onEvent(AuthEvent.OnNavigateToRegister) }) {
+                    Text(stringResource(Res.string.create_account), color = colors.onSurfaceVariant, fontSize = 14.sp)
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(spacing.large))
                 Text(
                     stringResource(Res.string.login_terms),
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                     lineHeight = 16.sp
                 )
             }
@@ -314,220 +376,251 @@ fun LoginScreen(
 
 @Composable
 fun ConsoleSelectionScreen(
-    onConsoleSelected: () -> Unit
+    onConsoleSelected: () -> Unit,
+    viewModel: ConsoleSelectionViewModel = koinViewModel()
 ) {
-    val consoles = remember {
-        mutableStateListOf(
-            ConsoleItem("PlayStation 5", true),
-            ConsoleItem("PlayStation 4", true),
-            ConsoleItem("Nintendo Switch", false),
-            ConsoleItem("Nintendo Switch 2", false),
-            ConsoleItem("Xbox One & Series", false)
-        )
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                ConsoleSelectionEffect.NavigateToProfileCreation -> onConsoleSelected()
+            }
+        }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0B0B0F)) {
-        Column(
-            modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp).verticalScroll(rememberScrollState())
-        ) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF282834))
+    PlaySwapDsTheme(dark = true) {
+        val colors = PlaySwapDsTheme.colors
+        val typography = PlaySwapDsTheme.typography
+        val spacing = PlaySwapDsTheme.spacing
+        val shapes = PlaySwapDsTheme.shapes
+
+        Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(spacing.xLarge)
+                    .verticalScroll(rememberScrollState())
             ) {
-                Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(0.4f).background(Color(0xFF00D9A6)))
-            }
-            Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(spacing.cardInner))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(shapes.badge)
+                        .background(colors.surfaceVariant)
+                ) {
+                    Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(0.4f).background(colors.secondary))
+                }
+                Spacer(modifier = Modifier.height(spacing.xxxLarge))
 
-            Text("¿Qué consolas tienes?", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "Selecciona todas las plataformas en las que te gustaría intercambiar juegos.",
-                fontSize = 14.sp,
-                color = Color(0xFFA3A3C2),
-                lineHeight = 20.sp
-            )
+                Text("¿Qué consolas tienes?", style = typography.heading, color = colors.onBackground)
+                Spacer(modifier = Modifier.height(spacing.medium))
+                Text(
+                    "Selecciona todas las plataformas en las que te gustaría intercambiar juegos.",
+                    style = typography.body,
+                    color = colors.onSurfaceVariant
+                )
 
-            Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(spacing.xxLarge))
 
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                consoles.forEachIndexed { index, console ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            consoles[index] = console.copy(selected = !console.selected)
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF121218)),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            if (console.selected) Color(0xFF00D9A6) else Color(0xFF282834)
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    state.consoles.forEachIndexed { index, console ->
+                        PrimaryCard(
+                            modifier = Modifier.clickable {
+                                viewModel.onEvent(ConsoleSelectionEvent.OnToggleConsole(index))
+                            },
+                            shape = shapes.card,
+                            containerColor = colors.surface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (console.selected) colors.secondary else colors.surfaceVariant
+                            )
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier.size(32.dp).clip(CircleShape).background(if (console.selected) Color(0xFF00D9A6).copy(alpha = 0.2f) else Color(0xFF282834)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (console.selected) {
-                                        CheckIcon(modifier = Modifier.size(16.dp), color = Color(0xFF00D9A6))
-                                    } else {
-                                        Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(Color(0xFFA3A3C2).copy(alpha = 0.4f)))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(spacing.large),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (console.selected) colors.secondary.copy(alpha = 0.2f)
+                                                else colors.surfaceVariant
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (console.selected) {
+                                            CheckIcon(modifier = Modifier.size(16.dp), color = colors.secondary)
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(10.dp)
+                                                    .clip(CircleShape)
+                                                    .background(colors.onSurfaceVariant.copy(alpha = 0.4f))
+                                            )
+                                        }
                                     }
+                                    Spacer(modifier = Modifier.width(14.dp))
+                                    Text(console.name, style = typography.bodyLarge, color = colors.onSurface)
                                 }
-                                Spacer(modifier = Modifier.width(14.dp))
-                                Text(console.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            }
-                            if (console.selected) {
-                                CheckIcon(modifier = Modifier.size(18.dp), color = Color(0xFF00D9A6))
+                                if (console.selected) {
+                                    CheckIcon(modifier = Modifier.size(18.dp), color = colors.secondary)
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(spacing.xxxLarge))
 
-            val gradientButtonBrush = Brush.horizontalGradient(
-                colors = listOf(Color(0xFF00D9A6), Color(0xFF8B5CF6))
-            )
-            Button(
-                onClick = onConsoleSelected,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(gradientButtonBrush),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
-            ) {
-                Text("Continuar", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                PrimaryButton(
+                    label = "Continuar",
+                    onClick = { viewModel.onEvent(ConsoleSelectionEvent.OnContinue) },
+                    height = 54.dp,
+                    shape = shapes.buttonLarge,
+                    fontSize = 16.sp
+                )
+                Spacer(modifier = Modifier.height(spacing.large))
             }
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
 
-data class ConsoleItem(val name: String, val selected: Boolean)
-
 @Composable
 fun ProfileCreationScreen(
-    onProfileCreated: () -> Unit
+    onProfileCreated: () -> Unit,
+    viewModel: ProfileCreationViewModel = koinViewModel()
 ) {
-    var username by remember { mutableStateOf("Mateo Claros") }
-    var location by remember { mutableStateOf("Queru Queru (Zona Norte)") }
-    var bio by remember { mutableStateOf("Hola! Juego principalmente en PS5. Busco intercambiar RPGs y juegos de aventura como Elden Ring y God of War.") }
+    val state by viewModel.state.collectAsStateWithLifecycle()
 
-    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0B0B0F)) {
-        Column(
-            modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp).verticalScroll(rememberScrollState())
-        ) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF282834))
-            ) {
-                Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(0.7f).background(Color(0xFF00D9A6)))
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                ProfileCreationEffect.NavigateToLogin -> onProfileCreated()
             }
-            Spacer(modifier = Modifier.height(28.dp))
+        }
+    }
 
-            Text("Crea tu perfil", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "Queremos que tengas la mejor experiencia conectando con tu comunidad local.",
-                fontSize = 14.sp,
-                color = Color(0xFFA3A3C2),
-                lineHeight = 20.sp
-            )
+    PlaySwapDsTheme(dark = true) {
+        val colors = PlaySwapDsTheme.colors
+        val typography = PlaySwapDsTheme.typography
+        val spacing = PlaySwapDsTheme.spacing
+        val shapes = PlaySwapDsTheme.shapes
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(64.dp).clip(CircleShape).background(Color(0xFF181818)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    PersonIcon(modifier = Modifier.size(32.dp), color = Color(0xFF00D9A6))
-                }
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text("Foto de perfil", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("Sube una imagen para tu cuenta", fontSize = 13.sp, color = Color(0xFFA3A3C2))
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Text("Nombre Completo", fontSize = 13.sp, color = Color(0xFFA3A3C2))
-            Spacer(modifier = Modifier.height(6.dp))
-            OutlinedTextField(
-                value = username,
-                onValueChange = { username = it },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF282834),
-                    unfocusedBorderColor = Color(0xFF282834),
-                    focusedContainerColor = Color(0xFF121218),
-                    unfocusedContainerColor = Color(0xFF121218)
-                )
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text("Zona / Barrio (Cochabamba)", fontSize = 13.sp, color = Color(0xFFA3A3C2))
-            Spacer(modifier = Modifier.height(6.dp))
-            OutlinedTextField(
-                value = location,
-                onValueChange = { location = it },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                trailingIcon = {
-                    PinIcon(modifier = Modifier.size(20.dp), color = Color(0xFF00D9A6))
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF00D9A6),
-                    unfocusedBorderColor = Color(0xFF00D9A6),
-                    focusedContainerColor = Color(0xFF121218),
-                    unfocusedContainerColor = Color(0xFF121218)
-                )
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text("Biografía / ¿Qué buscas jugar?", fontSize = 13.sp, color = Color(0xFFA3A3C2))
-            Spacer(modifier = Modifier.height(6.dp))
-            OutlinedTextField(
-                value = bio,
-                onValueChange = { bio = it },
-                modifier = Modifier.fillMaxWidth().height(110.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF282834),
-                    unfocusedBorderColor = Color(0xFF282834),
-                    focusedContainerColor = Color(0xFF121218),
-                    unfocusedContainerColor = Color(0xFF121218)
-                )
-            )
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            val gradientButtonBrush = Brush.horizontalGradient(
-                colors = listOf(Color(0xFF00D9A6), Color(0xFF8B5CF6))
-            )
-            Button(
-                onClick = onProfileCreated,
+        Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(gradientButtonBrush),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(spacing.xLarge)
+                    .verticalScroll(rememberScrollState())
             ) {
-                Text("Crear perfil", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Spacer(modifier = Modifier.height(spacing.cardInner))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(shapes.badge)
+                        .background(colors.surfaceVariant)
+                ) {
+                    Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(0.7f).background(colors.secondary))
+                }
+                Spacer(modifier = Modifier.height(spacing.xxLarge))
+
+                Text("Crea tu perfil", style = typography.heading, color = colors.onBackground)
+                Spacer(modifier = Modifier.height(spacing.medium))
+                Text(
+                    "Queremos que tengas la mejor experiencia conectando con tu comunidad local.",
+                    style = typography.body,
+                    color = colors.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(spacing.xLarge))
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier.size(64.dp).clip(CircleShape).background(colors.surfaceMuted),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        PersonIcon(modifier = Modifier.size(32.dp), color = colors.secondary)
+                    }
+                    Spacer(modifier = Modifier.width(spacing.large))
+                    Column {
+                        Text("Foto de perfil", style = typography.bodyLarge, color = colors.onBackground)
+                        Text("Sube una imagen para tu cuenta", style = typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(spacing.xLarge))
+
+                Text("Nombre Completo", style = typography.bodySmall, color = colors.onSurfaceVariant)
+                Spacer(modifier = Modifier.height(6.dp))
+                PrimaryTextField(
+                    value = state.username,
+                    onValueChange = { viewModel.onEvent(ProfileCreationEvent.OnUsernameChanged(it)) },
+                    shape = shapes.input,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = colors.surfaceVariant,
+                        unfocusedBorderColor = colors.surfaceVariant,
+                        focusedContainerColor = colors.surface,
+                        unfocusedContainerColor = colors.surface
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(spacing.large))
+
+                Text("Zona / Barrio (Cochabamba)", style = typography.bodySmall, color = colors.onSurfaceVariant)
+                Spacer(modifier = Modifier.height(6.dp))
+                PrimaryTextField(
+                    value = state.location,
+                    onValueChange = { viewModel.onEvent(ProfileCreationEvent.OnLocationChanged(it)) },
+                    shape = shapes.input,
+                    trailingIcon = {
+                        PinIcon(modifier = Modifier.size(20.dp), color = colors.secondary)
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = colors.secondary,
+                        unfocusedBorderColor = colors.secondary,
+                        focusedContainerColor = colors.surface,
+                        unfocusedContainerColor = colors.surface
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(spacing.large))
+
+                Text("Biografía / ¿Qué buscas jugar?", style = typography.bodySmall, color = colors.onSurfaceVariant)
+                Spacer(modifier = Modifier.height(6.dp))
+                PrimaryTextField(
+                    value = state.bio,
+                    onValueChange = { viewModel.onEvent(ProfileCreationEvent.OnBioChanged(it)) },
+                    modifier = Modifier.height(110.dp),
+                    shape = shapes.input,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = colors.surfaceVariant,
+                        unfocusedBorderColor = colors.surfaceVariant,
+                        focusedContainerColor = colors.surface,
+                        unfocusedContainerColor = colors.surface
+                    )
+                )
+
+                Spacer(modifier = Modifier.height(spacing.xxxLarge))
+
+                PrimaryButton(
+                    label = "Crear perfil",
+                    onClick = { viewModel.onEvent(ProfileCreationEvent.OnSubmit) },
+                    height = 54.dp,
+                    shape = shapes.buttonLarge,
+                    fontSize = 16.sp
+                )
+                Spacer(modifier = Modifier.height(spacing.large))
             }
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

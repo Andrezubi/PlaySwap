@@ -1,66 +1,109 @@
 package ucb.playswap.feature.home.presentation.screen
 
-import ucb.playswap.navigation.mainTabSwipe
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
-import org.koin.compose.koinInject
-import ucb.playswap.feature.notification.domain.NotificationRepository
-import org.koin.compose.viewmodel.koinViewModel
-import org.jetbrains.compose.resources.stringResource
-import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangeViewModel
-import ucb.playswap.feature.exchange.presentation.component.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.jetbrains.compose.resources.DrawableResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import edu.ucb.ds.components.cards.PrimaryCard
+import edu.ucb.ds.components.lists.PrimaryChip
+import edu.ucb.ds.components.textfields.PrimaryTextField
+import edu.ucb.ds.icons.BellIcon
+import edu.ucb.ds.icons.BookIcon
+import edu.ucb.ds.icons.ChatIcon
+import edu.ucb.ds.icons.HomeIcon
+import edu.ucb.ds.icons.PersonIcon
+import edu.ucb.ds.icons.RepeatIcon
+import edu.ucb.ds.icons.SearchIcon
+import edu.ucb.ds.theme.PlaySwapDsTheme
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 import playswap.shared.generated.resources.*
-import ucb.playswap.core.theme.*
+import ucb.playswap.feature.exchange.domain.model.Copy
+import ucb.playswap.feature.exchange.presentation.component.Cover
+import ucb.playswap.feature.exchange.presentation.component.LoadStatus
+import ucb.playswap.feature.home.presentation.viewmodel.HomeEffect
+import ucb.playswap.feature.home.presentation.viewmodel.HomeEvent
+import ucb.playswap.feature.home.presentation.viewmodel.HomeViewModel
+import ucb.playswap.feature.home.presentation.viewmodel.SearchEffect
+import ucb.playswap.feature.home.presentation.viewmodel.SearchEvent
+import ucb.playswap.feature.home.presentation.viewmodel.SearchViewModel
+import ucb.playswap.navigation.mainTabSwipe
 
 @Composable
-fun HomeFeedScreen(onNavigateToNotifications: () -> Unit, onNavigateToDetail: (String) -> Unit) {
-    val vm = koinViewModel<ExchangeViewModel>(key = "home")
+fun HomeFeedScreen(
+    onNavigateToNotifications: () -> Unit,
+    onNavigateToDetail: (String) -> Unit,
+    vm: HomeViewModel = koinViewModel()
+) {
     val state by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(vm) { vm.catalog("", includeName = true) }
-    val notifications = koinInject<NotificationRepository>()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var hasUnread by remember { mutableStateOf(false) }
-    LaunchedEffect(notifications, lifecycle) {
+    val colors = PlaySwapDsTheme.colors
+    val typography = PlaySwapDsTheme.typography
+    val spacing = PlaySwapDsTheme.spacing
+    val shapes = PlaySwapDsTheme.shapes
+
+    LaunchedEffect(vm) { vm.onEvent(HomeEvent.OnLoad) }
+    LaunchedEffect(vm, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (true) {
-                try {
-                    hasUnread = notifications.unreadCount() > 0
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    // Retain the last known count until the API is reachable again.
-                }
-                delay(15_000)
+            vm.pollUnreadNotifications()
+        }
+    }
+    LaunchedEffect(vm) {
+        vm.effects.collect { effect ->
+            when (effect) {
+                HomeEffect.NavigateToNotifications -> onNavigateToNotifications()
+                is HomeEffect.NavigateToDetail -> onNavigateToDetail(effect.gameId)
             }
         }
     }
@@ -68,11 +111,14 @@ fun HomeFeedScreen(onNavigateToNotifications: () -> Unit, onNavigateToDetail: (S
     Scaffold(
         topBar = {
             Surface(
-                color = MaterialTheme.colorScheme.background,
+                color = colors.background,
                 tonalElevation = 0.dp
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = spacing.screen, vertical = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -83,63 +129,100 @@ fun HomeFeedScreen(onNavigateToNotifications: () -> Unit, onNavigateToDetail: (S
                             modifier = Modifier.size(44.dp).clip(CircleShape),
                             contentScale = ContentScale.Crop
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(spacing.cardInner))
                         Column {
-                            Text(stringResource(Res.string.greeting), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(state.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                            Text(
+                                stringResource(Res.string.greeting),
+                                style = typography.bodySmall,
+                                color = colors.onSurfaceVariant
+                            )
+                            Text(
+                                state.name,
+                                style = typography.titleSmall,
+                                color = colors.onBackground
+                            )
                         }
                     }
-                    val notificationsLabel = stringResource(if (hasUnread) Res.string.inbox_unread else Res.string.inbox_title)
+                    val notificationsLabel = stringResource(
+                        if (state.hasUnread) Res.string.inbox_unread else Res.string.inbox_title
+                    )
                     IconButton(
-                        onClick = onNavigateToNotifications,
-                        modifier = Modifier.testTag("home.inbox").size(40.dp).clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                        onClick = { vm.onEvent(HomeEvent.OnOpenNotifications) },
+                        modifier = Modifier
+                            .testTag("home.inbox")
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(colors.surfaceVariant)
                             .semantics { contentDescription = notificationsLabel }
                     ) {
                         Box {
-                            BellIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
-                            if (hasUnread) {
-                                Box(Modifier.align(Alignment.TopEnd).size(7.dp)
-                                    .background(MaterialTheme.colorScheme.error, CircleShape)
-                                    .testTag("home.inbox.unread"))
+                            BellIcon(modifier = Modifier.size(20.dp), color = colors.onBackground)
+                            if (state.hasUnread) {
+                                Box(
+                                    Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(7.dp)
+                                        .background(colors.error, CircleShape)
+                                        .testTag("home.inbox.unread")
+                                )
                             }
                         }
                     }
                 }
             }
         },
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = colors.background
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).mainTabSwipe().padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .mainTabSwipe()
+                .padding(horizontal = spacing.screen),
+            verticalArrangement = Arrangement.spacedBy(spacing.large),
+            contentPadding = PaddingValues(bottom = spacing.xLarge)
         ) {
             item {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(stringResource(Res.string.catalog), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(stringResource(Res.string.catalog_sub), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(spacing.medium))
+                Text(
+                    stringResource(Res.string.catalog),
+                    style = typography.headingMedium,
+                    color = colors.onBackground
+                )
+                Spacer(modifier = Modifier.height(spacing.small))
+                Text(
+                    stringResource(Res.string.catalog_sub),
+                    style = typography.bodySmall,
+                    color = colors.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(spacing.medium))
             }
             item {
-                LoadStatus(state) { vm.catalog("", includeName = true) }
-                if (!state.busy && state.error == null && state.copies.isEmpty()) Text(stringResource(Res.string.empty_copies))
+                LoadStatus(state.busy, state.error) { vm.onEvent(HomeEvent.OnRetry) }
+                if (!state.busy && state.error == null && state.copies.isEmpty()) {
+                    Text(stringResource(Res.string.empty_copies))
+                }
             }
             items(state.copies, key = { it.id }) { copy ->
-                Card(modifier = Modifier.fillMaxWidth().clickable { onNavigateToDetail(copy.id.toString()) },
-                    shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp,
-                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f))) {
-                    Column(Modifier.padding(16.dp)) {
+                PrimaryCard(
+                    modifier = Modifier.clickable { vm.onEvent(HomeEvent.OnSelectCopy(copy.id)) },
+                    shape = shapes.cardLarge,
+                    border = BorderStroke(1.dp, colors.secondary.copy(alpha = 0.5f))
+                ) {
+                    Column(Modifier.padding(spacing.large)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            PersonIcon(Modifier.size(40.dp), MaterialTheme.colorScheme.secondary)
-                            Text(copy.ownerName, Modifier.padding(start = 10.dp), fontWeight = FontWeight.Bold)
+                            PersonIcon(Modifier.size(40.dp), colors.secondary)
+                            Text(
+                                copy.ownerName,
+                                Modifier.padding(start = 10.dp),
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                         Spacer(Modifier.height(14.dp))
                         Text(stringResource(Res.string.available), fontSize = 11.sp)
                         Cover(copy.title, Modifier.width(76.dp).height(100.dp))
                         Text(copy.title, fontWeight = FontWeight.Bold)
-                        Text(copy.console, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                        Text(copy.console, fontSize = 11.sp, color = colors.primary)
                     }
                 }
             }
@@ -148,15 +231,20 @@ fun HomeFeedScreen(onNavigateToNotifications: () -> Unit, onNavigateToDetail: (S
 }
 
 @Composable
-private fun CatalogCard(copy: ucb.playswap.feature.exchange.domain.model.Copy, open: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = open), shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun CatalogCard(copy: Copy, open: () -> Unit) {
+    val colors = PlaySwapDsTheme.colors
+    val spacing = PlaySwapDsTheme.spacing
+    PrimaryCard(
+        modifier = Modifier.clickable(onClick = open),
+        shape = PlaySwapDsTheme.shapes.card,
+        containerColor = colors.surface
+    ) {
+        Row(Modifier.padding(spacing.large), verticalAlignment = Alignment.CenterVertically) {
             Cover(copy.title, Modifier.size(60.dp))
             Column(Modifier.padding(start = 14.dp)) {
                 Text(copy.title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text(stringResource(Res.string.owner, copy.ownerName), fontSize = 13.sp)
-                Text(copy.console, color = MaterialTheme.colorScheme.secondary, fontSize = 11.sp)
+                Text(stringResource(Res.string.owner, copy.ownerName), style = PlaySwapDsTheme.typography.bodySmall)
+                Text(copy.console, color = colors.secondary, fontSize = 11.sp)
             }
         }
     }
@@ -167,13 +255,19 @@ fun PlaySwapBottomNav(
     currentTab: Int,
     onTabSelected: (Int) -> Unit
 ) {
+    val colors = PlaySwapDsTheme.colors
     NavigationBar(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = colors.background,
         tonalElevation = 8.dp
     ) {
-        val items = listOf(0 to Res.string.bottom_home, 1 to Res.string.bottom_search,
-            2 to Res.string.bottom_games, 3 to Res.string.bottom_exchanges,
-            5 to Res.string.bottom_chats, 4 to Res.string.bottom_profile)
+        val items = listOf(
+            0 to Res.string.bottom_home,
+            1 to Res.string.bottom_search,
+            2 to Res.string.bottom_games,
+            3 to Res.string.bottom_exchanges,
+            5 to Res.string.bottom_chats,
+            4 to Res.string.bottom_profile
+        )
 
         items.forEach { (index, item) ->
             NavigationBarItem(
@@ -181,7 +275,7 @@ fun PlaySwapBottomNav(
                 selected = currentTab == index,
                 onClick = { onTabSelected(index) },
                 icon = {
-                    val iconColor = if (currentTab == index) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+                    val iconColor = if (currentTab == index) colors.secondary else colors.onSurfaceVariant
                     when (index) {
                         0 -> HomeIcon(modifier = Modifier.size(22.dp), color = iconColor)
                         1 -> SearchIcon(modifier = Modifier.size(22.dp), color = iconColor)
@@ -192,19 +286,24 @@ fun PlaySwapBottomNav(
                     }
                 },
                 label = {
-                    androidx.compose.foundation.text.BasicText(
-                        stringResource(item), maxLines = 1, softWrap = false,
+                    BasicText(
+                        stringResource(item),
+                        maxLines = 1,
+                        softWrap = false,
                         style = LocalTextStyle.current.copy(color = LocalContentColor.current),
-                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-                            minFontSize = 8.sp, maxFontSize = 11.sp, stepSize = 0.5.sp)
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = 8.sp,
+                            maxFontSize = 11.sp,
+                            stepSize = 0.5.sp
+                        )
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.secondary,
-                    selectedTextColor = MaterialTheme.colorScheme.secondary,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    indicatorColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.13f)
+                    selectedIconColor = colors.secondary,
+                    selectedTextColor = colors.secondary,
+                    unselectedIconColor = colors.onSurfaceVariant,
+                    unselectedTextColor = colors.onSurfaceVariant,
+                    indicatorColor = colors.secondary.copy(alpha = 0.13f)
                 )
             )
         }
@@ -212,70 +311,97 @@ fun PlaySwapBottomNav(
 }
 
 @Composable
-fun SearchScreen(onNavigateToDetail: (String) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
-    val vm = koinViewModel<ExchangeViewModel>(key = "search")
+fun SearchScreen(
+    onNavigateToDetail: (String) -> Unit,
+    vm: SearchViewModel = koinViewModel()
+) {
     val state by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(vm) { vm.refreshParameters() }
-    val consoles = mapOf("PS5" to "PlayStation 5", "PS4" to "PlayStation 4", "Xbox" to "Xbox Series X", "Switch" to "Nintendo Switch")
-    val filters = consoles.keys + state.parameters.distanceOptions.map { km ->
+    val colors = PlaySwapDsTheme.colors
+    val spacing = PlaySwapDsTheme.spacing
+    val shapes = PlaySwapDsTheme.shapes
+
+    LaunchedEffect(vm) { vm.onEvent(SearchEvent.OnLoadParameters) }
+    LaunchedEffect(vm) {
+        vm.effects.collect { effect ->
+            when (effect) {
+                is SearchEffect.NavigateToDetail -> onNavigateToDetail(effect.gameId)
+            }
+        }
+    }
+
+    val filters = state.consoles.keys + state.parameters.distanceOptions.map { km ->
         val number = if (km == km.toInt().toDouble()) km.toInt().toString() else km.toString()
         stringResource(Res.string.distance_km, number)
     }
-    var selectedFilter by rememberSaveable { mutableStateOf<String?>(null) }
-    androidx.lifecycle.compose.LifecycleResumeEffect(query, selectedFilter) {
-        vm.catalog(query, console = consoles[selectedFilter])
+
+    LifecycleResumeEffect(vm) {
+        vm.onEvent(SearchEvent.OnResume)
         onPauseOrDispose { }
     }
 
     Scaffold(
         topBar = {
-            Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(top = 16.dp, start = 20.dp, end = 20.dp, bottom = 12.dp)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text(stringResource(Res.string.search_hint), color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.background)
+                    .statusBarsPadding()
+                    .padding(top = spacing.large, start = spacing.screen, end = spacing.screen, bottom = spacing.cardInner)
+            ) {
+                PrimaryTextField(
+                    value = state.query,
+                    onValueChange = { vm.onEvent(SearchEvent.OnQueryChanged(it)) },
+                    placeholder = { Text(stringResource(Res.string.search_hint), color = colors.onSurfaceVariant) },
+                    shape = shapes.pillMedium,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                        focusedBorderColor = colors.primary,
+                        unfocusedBorderColor = colors.outlineVariant,
+                        focusedContainerColor = colors.surface,
+                        unfocusedContainerColor = colors.surface
                     )
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(spacing.cardInner))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(spacing.medium)
                 ) {
                     filters.forEach { filter ->
-                        FilterChip(
-                            selected = selectedFilter == filter,
-                            onClick = { selectedFilter = filter.takeUnless { it == selectedFilter } },
-                            enabled = filter in consoles,
-                            label = { Text(filter) },
+                        PrimaryChip(
+                            label = filter,
+                            selected = state.selectedFilter == filter,
+                            onClick = { vm.onEvent(SearchEvent.OnFilterToggled(filter)) },
+                            enabled = filter in state.consoles,
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.secondary,
+                                selectedContainerColor = colors.secondary,
                                 selectedLabelColor = Color.Black,
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                labelColor = MaterialTheme.colorScheme.onBackground
+                                containerColor = colors.surfaceVariant,
+                                labelColor = colors.onBackground
                             )
                         )
                     }
                 }
             }
         },
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = colors.background
     ) { padding ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).mainTabSwipe().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .mainTabSwipe()
+                .padding(spacing.screen),
+            verticalArrangement = Arrangement.spacedBy(spacing.cardInner)
+        ) {
             item {
                 Text(stringResource(Res.string.results), fontSize = 11.sp)
-                LoadStatus(state) { vm.catalog(query, console = consoles[selectedFilter]) }
-                if (!state.busy && state.error == null && state.copies.isEmpty()) Text(stringResource(Res.string.empty_copies))
+                LoadStatus(state.busy, state.error) { vm.onEvent(SearchEvent.OnRetry) }
+                if (!state.busy && state.error == null && state.copies.isEmpty()) {
+                    Text(stringResource(Res.string.empty_copies))
+                }
             }
-            items(state.copies, key = { it.id }) { copy -> CatalogCard(copy) { onNavigateToDetail(copy.id.toString()) } }
+            items(state.copies, key = { it.id }) { copy ->
+                CatalogCard(copy) { vm.onEvent(SearchEvent.OnSelectCopy(copy.id)) }
+            }
         }
     }
 }

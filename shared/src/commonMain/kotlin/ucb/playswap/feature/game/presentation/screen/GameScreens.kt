@@ -1,16 +1,22 @@
 package ucb.playswap.feature.game.presentation.screen
 
-import ucb.playswap.navigation.mainTabSwipe
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.viewmodel.koinViewModel
-import org.jetbrains.compose.resources.stringResource
-import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangeViewModel
-import ucb.playswap.feature.exchange.presentation.component.*
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -18,77 +24,129 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.jetbrains.compose.resources.painterResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import edu.ucb.ds.components.buttons.PrimaryButton
+import edu.ucb.ds.components.buttons.PrimaryOutlinedButton
+import edu.ucb.ds.components.cards.PrimaryCard
+import edu.ucb.ds.components.lists.PrimaryChip
+import edu.ucb.ds.components.lists.PrimaryUnderlineTab
+import edu.ucb.ds.components.surfaces.PrimaryTopBar
+import edu.ucb.ds.components.textfields.PrimaryTextField
+import edu.ucb.ds.icons.AddIcon
+import edu.ucb.ds.icons.CloseIcon
+import edu.ucb.ds.icons.MoreVertIcon
+import edu.ucb.ds.icons.PersonIcon
+import edu.ucb.ds.icons.SearchIcon
+import edu.ucb.ds.theme.PlaySwapDsTheme
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 import playswap.shared.generated.resources.*
 import ucb.playswap.core.network.Failure
-import ucb.playswap.core.theme.*
+import ucb.playswap.core.theme.FailureText
+import ucb.playswap.core.theme.textRes
+import ucb.playswap.feature.exchange.presentation.component.Cover
+import ucb.playswap.feature.exchange.presentation.component.LoadStatus
+import ucb.playswap.feature.exchange.presentation.viewmodel.MatchDetailEffect
+import ucb.playswap.feature.exchange.presentation.viewmodel.MatchDetailEvent
+import ucb.playswap.feature.exchange.presentation.viewmodel.MatchDetailViewModel
 import ucb.playswap.feature.game.domain.model.AddGameTarget
 import ucb.playswap.feature.game.domain.model.GameCondition
 import ucb.playswap.feature.game.presentation.component.CatalogGameRow
 import ucb.playswap.feature.game.presentation.component.GameLibraryCard
 import ucb.playswap.feature.game.presentation.component.conditionLabel
 import ucb.playswap.feature.game.presentation.state.AddGameEffect
+import ucb.playswap.feature.game.presentation.state.AddGameEvent
 import ucb.playswap.feature.game.presentation.state.MyGamesEffect
+import ucb.playswap.feature.game.presentation.state.MyGamesEvent
 import ucb.playswap.feature.game.presentation.viewmodel.AddGameViewModel
 import ucb.playswap.feature.game.presentation.viewmodel.MyGamesViewModel
+import ucb.playswap.navigation.mainTabSwipe
 
 @Composable
 fun MatchDetailScreen(
     gameId: String,
     onBack: () -> Unit,
     onRequestSwap: () -> Unit,
-    onNavigateChat: (Long) -> Unit
+    onNavigateChat: (Long) -> Unit,
+    vm: MatchDetailViewModel = koinViewModel()
 ) {
-    val vm = koinViewModel<ExchangeViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(gameId) { vm.loadForm(gameId.toLong()) }
+    val colors = PlaySwapDsTheme.colors
+    val spacing = PlaySwapDsTheme.spacing
+    val shapes = PlaySwapDsTheme.shapes
+
+    LaunchedEffect(gameId) { vm.onEvent(MatchDetailEvent.OnLoad(gameId.toLong())) }
+    LaunchedEffect(vm) {
+        vm.effects.collect { effect ->
+            when (effect) {
+                MatchDetailEffect.NavigateBack -> onBack()
+                MatchDetailEffect.NavigateToRequestSwap -> onRequestSwap()
+                is MatchDetailEffect.NavigateToChat -> onNavigateChat(effect.peerId)
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
-            Box(modifier = Modifier.statusBarsPadding()) {
-                TopAppBar(
-                    title = { Text(stringResource(Res.string.detail), color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold) },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            BackIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = {}) {
-                            MoreVertIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-                )
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).navigationBarsPadding().padding(ScreenPadding)) {
-            LoadStatus(state) { vm.loadForm(gameId.toLong()) }
-            state.target?.let { target ->
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PersonIcon(Modifier.size(40.dp), MaterialTheme.colorScheme.secondary)
-                        Text(target.ownerName, Modifier.weight(1f).padding(start = 12.dp), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("${state.comparison?.compatibility ?: 0}%", color = MaterialTheme.colorScheme.secondary)
+            PrimaryTopBar(
+                title = stringResource(Res.string.detail),
+                onBack = { vm.onEvent(MatchDetailEvent.OnBack) },
+                actions = {
+                    IconButton(onClick = {}) {
+                        MoreVertIcon(modifier = Modifier.size(20.dp), color = colors.onBackground)
                     }
                 }
-                Spacer(Modifier.height(24.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            )
+        },
+        containerColor = colors.background
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .navigationBarsPadding()
+                .padding(spacing.screen)
+        ) {
+            LoadStatus(state.busy, state.error) { vm.onEvent(MatchDetailEvent.OnLoad(gameId.toLong())) }
+            state.target?.let { target ->
+                PrimaryCard {
+                    Row(Modifier.fillMaxWidth().padding(spacing.large), verticalAlignment = Alignment.CenterVertically) {
+                        PersonIcon(Modifier.size(40.dp), colors.secondary)
+                        Text(
+                            target.ownerName,
+                            Modifier.weight(1f).padding(start = spacing.cardInner),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text("${state.comparison?.compatibility ?: 0}%", color = colors.secondary)
+                    }
+                }
+                Spacer(Modifier.height(spacing.xLarge))
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.large)) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(Res.string.yours), color = MaterialTheme.colorScheme.secondary)
+                        Text(stringResource(Res.string.yours), color = colors.secondary)
                         if (state.copies.isEmpty()) Text(stringResource(Res.string.empty_copies))
                         state.copies.firstOrNull()?.let { Cover(it.title); Text(it.title) }
                     }
@@ -98,53 +156,62 @@ fun MatchDetailScreen(
                         Text(target.title)
                     }
                 }
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    listOf(stringResource(Res.string.wishlist_self) to state.comparison?.ownWishlist.orEmpty(),
-                        stringResource(Res.string.wishlist_peer, target.ownerName) to state.comparison?.theirWishlist.orEmpty())
-                        .forEach { (label, titles) ->
-                            Column(Modifier.weight(1f)) {
-                                Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-                                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                                    Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        titles.firstOrNull()?.let { Cover(it); Spacer(Modifier.width(8.dp)) }
-                                        Text(titles.firstOrNull() ?: stringResource(Res.string.empty_wishlist), fontSize = 12.sp)
-                                    }
+                Spacer(Modifier.height(spacing.large))
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.large)) {
+                    listOf(
+                        stringResource(Res.string.wishlist_self) to state.comparison?.ownWishlist.orEmpty(),
+                        stringResource(Res.string.wishlist_peer, target.ownerName) to state.comparison?.theirWishlist.orEmpty()
+                    ).forEach { (label, titles) ->
+                        Column(Modifier.weight(1f)) {
+                            Text(label, fontSize = 11.sp, color = colors.primary)
+                            PrimaryCard(shape = shapes.input) {
+                                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    titles.firstOrNull()?.let { Cover(it); Spacer(Modifier.width(spacing.medium)) }
+                                    Text(
+                                        titles.firstOrNull() ?: stringResource(Res.string.empty_wishlist),
+                                        style = PlaySwapDsTheme.typography.label
+                                    )
                                 }
                             }
                         }
+                    }
                 }
             }
             Spacer(modifier = Modifier.weight(1f))
 
-            PlaySwapAction(stringResource(Res.string.request), onRequestSwap,
-                enabled = state.target != null && !state.busy && state.copies.isNotEmpty())
-            Spacer(modifier = Modifier.height(12.dp))
-            OutlinedButton(
-                onClick = { state.target?.let { onNavigateChat(it.ownerId) } },
-                enabled = state.target != null && !state.busy,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(26.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Text(stringResource(Res.string.chat), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-            }
+            PrimaryButton(
+                label = stringResource(Res.string.request),
+                onClick = { vm.onEvent(MatchDetailEvent.OnRequestSwap) },
+                enabled = state.target != null && !state.busy && state.copies.isNotEmpty()
+            )
+            Spacer(modifier = Modifier.height(spacing.cardInner))
+            PrimaryOutlinedButton(
+                label = stringResource(Res.string.chat),
+                onClick = { vm.onEvent(MatchDetailEvent.OnNavigateChat) },
+                enabled = state.target != null && !state.busy
+            )
         }
     }
 }
 
 @Composable
-fun MyGamesScreen(onAddNewGame: (String) -> Unit) {
-    val vm = koinViewModel<MyGamesViewModel>()
+fun MyGamesScreen(
+    vm: MyGamesViewModel = koinViewModel(),
+    onAddNewGame: (String) -> Unit
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var activeEffectError by remember { mutableStateOf<Failure?>(null) }
+    val colors = PlaySwapDsTheme.colors
+    val typography = PlaySwapDsTheme.typography
+    val spacing = PlaySwapDsTheme.spacing
 
-    LaunchedEffect(vm) { vm.load() }
+    LaunchedEffect(vm) { vm.onEvent(MyGamesEvent.OnLoad) }
     LaunchedEffect(vm) {
         vm.effects.collect { effect ->
             when (effect) {
                 is MyGamesEffect.ShowError -> activeEffectError = effect.failure
+                is MyGamesEffect.NavigateToAddGame -> onAddNewGame(effect.target)
             }
         }
     }
@@ -162,63 +229,62 @@ fun MyGamesScreen(onAddNewGame: (String) -> Unit) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(colors.background)
                     .statusBarsPadding()
-                    .padding(horizontal = ScreenPadding, vertical = 16.dp)
+                    .padding(horizontal = spacing.screen, vertical = spacing.large)
             ) {
                 Text(
                     text = stringResource(Res.string.my_games_title),
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    style = typography.heading,
+                    color = colors.onBackground
                 )
                 Text(
                     text = stringResource(Res.string.my_games_subtitle),
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = typography.bodySmall,
+                    color = colors.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(spacing.large))
                 Row(modifier = Modifier.fillMaxWidth()) {
                     TabItem(
                         title = stringResource(Res.string.tab_owned, state.ownedCopies.size),
                         selected = state.selectedTab == 0,
                         modifier = Modifier.testTag("mygames.tab.owned")
-                    ) { vm.selectTab(0) }
+                    ) { vm.onEvent(MyGamesEvent.OnSelectTab(0)) }
                     TabItem(
                         title = stringResource(Res.string.tab_wishlist, state.wishlist.size),
                         selected = state.selectedTab == 1,
                         modifier = Modifier.testTag("mygames.tab.wishlist")
-                    ) { vm.selectTab(1) }
+                    ) { vm.onEvent(MyGamesEvent.OnSelectTab(1)) }
                 }
             }
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { onAddNewGame(if (state.selectedTab == 0) "owned" else "wishlist") },
+                onClick = { vm.onEvent(MyGamesEvent.OnAddNewGame) },
                 modifier = Modifier.testTag("mygames.fab.add"),
-                containerColor = MaterialTheme.colorScheme.secondary,
-                contentColor = MaterialTheme.colorScheme.onSecondary,
+                containerColor = colors.secondary,
+                contentColor = colors.onSecondary,
                 shape = CircleShape
             ) {
-                AddIcon(modifier = Modifier.size(24.dp), color = MaterialTheme.colorScheme.onSecondary)
+                AddIcon(modifier = Modifier.size(24.dp), color = colors.onSecondary)
             }
         },
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = colors.background
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .mainTabSwipe()
-                .padding(horizontal = ScreenPadding)
+                .padding(horizontal = spacing.screen)
         ) {
             if (state.busy) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             state.error?.let { failure ->
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(spacing.medium))
                 FailureText(failure)
-                TextButton(onClick = vm::load) {
+                TextButton(onClick = { vm.onEvent(MyGamesEvent.OnRetry) }) {
                     Text(stringResource(Res.string.retry))
                 }
             }
@@ -228,16 +294,16 @@ fun MyGamesScreen(onAddNewGame: (String) -> Unit) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
                             text = stringResource(Res.string.empty_owned),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = colors.onSurfaceVariant
                         )
                     }
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
                         modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = PaddingValues(vertical = 16.dp)
+                        horizontalArrangement = Arrangement.spacedBy(spacing.large),
+                        verticalArrangement = Arrangement.spacedBy(spacing.large),
+                        contentPadding = PaddingValues(vertical = spacing.large)
                     ) {
                         items(state.ownedCopies, key = { it.id }) { copy ->
                             GameLibraryCard(
@@ -251,7 +317,7 @@ fun MyGamesScreen(onAddNewGame: (String) -> Unit) {
                                 },
                                 removing = state.removingCopyId == copy.id,
                                 canRemove = !copy.isReserved,
-                                onRemove = { vm.removeCopy(copy.id) }
+                                onRemove = { vm.onEvent(MyGamesEvent.OnRemoveCopy(copy.id)) }
                             )
                         }
                     }
@@ -261,16 +327,16 @@ fun MyGamesScreen(onAddNewGame: (String) -> Unit) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
                             text = stringResource(Res.string.empty_wishlist_tab),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = colors.onSurfaceVariant
                         )
                     }
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
                         modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = PaddingValues(vertical = 16.dp)
+                        horizontalArrangement = Arrangement.spacedBy(spacing.large),
+                        verticalArrangement = Arrangement.spacedBy(spacing.large),
+                        contentPadding = PaddingValues(vertical = spacing.large)
                     ) {
                         items(state.wishlist, key = { it.id }) { item ->
                             GameLibraryCard(
@@ -280,7 +346,7 @@ fun MyGamesScreen(onAddNewGame: (String) -> Unit) {
                                 secondaryBadgeText = if (item.consoles.size > 1) "+${item.consoles.size - 1}" else null,
                                 removing = state.removingWishlistGameId == item.gameId,
                                 canRemove = true,
-                                onRemove = { vm.removeFromWishlist(item.gameId) }
+                                onRemove = { vm.onEvent(MyGamesEvent.OnRemoveFromWishlist(item.gameId)) }
                             )
                         }
                     }
@@ -294,15 +360,18 @@ fun MyGamesScreen(onAddNewGame: (String) -> Unit) {
 fun AddGameScreen(
     target: String,
     onBack: () -> Unit,
-    onGameAdded: () -> Unit
+    onGameAdded: () -> Unit,
+    vm: AddGameViewModel = koinViewModel()
 ) {
-    val vm = koinViewModel<AddGameViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
     val parsedTarget = remember(target) { AddGameTarget.fromRoute(target) }
     val snackbarHostState = remember { SnackbarHostState() }
     var activeEffectError by remember { mutableStateOf<Failure?>(null) }
+    val colors = PlaySwapDsTheme.colors
+    val spacing = PlaySwapDsTheme.spacing
+    val shapes = PlaySwapDsTheme.shapes
 
-    LaunchedEffect(parsedTarget) { vm.load(parsedTarget) }
+    LaunchedEffect(parsedTarget) { vm.onEvent(AddGameEvent.OnLoad(parsedTarget)) }
     LaunchedEffect(vm) {
         vm.effects.collect { effect ->
             when (effect) {
@@ -322,95 +391,77 @@ fun AddGameScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            Box(modifier = Modifier.statusBarsPadding()) {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = stringResource(
-                                if (parsedTarget == AddGameTarget.OWNED) Res.string.add_to_owned
-                                else Res.string.add_to_wishlist
-                            ),
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontWeight = FontWeight.Bold
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            BackIcon(
-                                modifier = Modifier.size(20.dp),
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background
-                    )
-                )
-            }
+            PrimaryTopBar(
+                title = stringResource(
+                    if (parsedTarget == AddGameTarget.OWNED) Res.string.add_to_owned
+                    else Res.string.add_to_wishlist
+                ),
+                onBack = onBack
+            )
         },
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = colors.background
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .navigationBarsPadding()
-                .padding(horizontal = ScreenPadding)
+                .padding(horizontal = spacing.screen)
         ) {
-            OutlinedTextField(
+            PrimaryTextField(
                 value = state.searchQuery,
-                onValueChange = vm::onSearchQueryChange,
-                modifier = Modifier.fillMaxWidth().testTag("addgame.search"),
+                onValueChange = { vm.onEvent(AddGameEvent.OnSearchQueryChange(it)) },
+                modifier = Modifier.testTag("addgame.search"),
                 placeholder = { Text(stringResource(Res.string.search_hint)) },
                 leadingIcon = {
                     SearchIcon(
                         modifier = Modifier.size(20.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.onSurfaceVariant
                     )
                 },
                 trailingIcon = {
                     if (state.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { vm.onSearchQueryChange("") }) {
+                        IconButton(onClick = { vm.onEvent(AddGameEvent.OnSearchQueryChange("")) }) {
                             CloseIcon(
                                 modifier = Modifier.size(18.dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = colors.onSurfaceVariant
                             )
                         }
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                shape = shapes.inputAlt
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(spacing.cardInner))
 
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(spacing.medium)
             ) {
-                FilterChip(
+                PrimaryChip(
+                    label = stringResource(Res.string.all_consoles),
                     selected = state.selectedConsoleId == null,
-                    onClick = { vm.onConsoleFilterChange(null) },
-                    label = { Text(stringResource(Res.string.all_consoles)) }
+                    onClick = { vm.onEvent(AddGameEvent.OnConsoleFilterChange(null)) }
                 )
                 state.consoles.forEach { console ->
-                    FilterChip(
+                    PrimaryChip(
+                        label = console.name,
                         selected = state.selectedConsoleId == console.id,
-                        onClick = { vm.onConsoleFilterChange(console.id) },
-                        label = { Text(console.name) }
+                        onClick = { vm.onEvent(AddGameEvent.OnConsoleFilterChange(console.id)) }
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(spacing.medium))
 
             if (state.busy) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             state.error?.let { failure ->
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(spacing.medium))
                 FailureText(failure)
-                TextButton(onClick = { vm.load(parsedTarget) }) {
+                TextButton(onClick = { vm.onEvent(AddGameEvent.OnLoad(parsedTarget)) }) {
                     Text(stringResource(Res.string.retry))
                 }
             }
@@ -419,14 +470,14 @@ fun AddGameScreen(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         text = stringResource(Res.string.no_catalog_games),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.onSurfaceVariant
                     )
                 }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(vertical = 12.dp)
+                    verticalArrangement = Arrangement.spacedBy(spacing.cardInner),
+                    contentPadding = PaddingValues(vertical = spacing.cardInner)
                 ) {
                     state.sections.forEach { section ->
                         item(key = "header_${section.console.id}") {
@@ -434,7 +485,7 @@ fun AddGameScreen(
                                 text = section.console.name,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.secondary,
+                                color = colors.secondary,
                                 modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
                             )
                         }
@@ -453,11 +504,11 @@ fun AddGameScreen(
                                 submitting = state.submitting,
                                 onAddClick = {
                                     if (parsedTarget == AddGameTarget.WISHLIST) {
-                                        vm.onAddToWishlist(game.id)
+                                        vm.onEvent(AddGameEvent.OnAddToWishlist(game.id))
                                     } else {
                                         val ref = game.consoles.firstOrNull { it.id == section.console.id }
                                             ?: return@CatalogGameRow
-                                        vm.onStartAddOwned(game, ref)
+                                        vm.onEvent(AddGameEvent.OnStartAddOwned(game, ref))
                                     }
                                 }
                             )
@@ -470,52 +521,51 @@ fun AddGameScreen(
 
     state.pendingCopyDialog?.let { dialog ->
         AlertDialog(
-            onDismissRequest = vm::onDismissOwnedDialog,
+            onDismissRequest = { vm.onEvent(AddGameEvent.OnDismissOwnedDialog) },
             title = { Text(dialog.game.name, fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.cardInner)) {
                     Text(
                         text = dialog.console.name,
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.secondary,
+                        style = PlaySwapDsTheme.typography.bodySmall,
+                        color = colors.secondary,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = stringResource(Res.string.condition_label),
-                        fontSize = 13.sp,
+                        style = PlaySwapDsTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(spacing.medium)
                     ) {
                         GameCondition.entries.forEach { cond ->
-                            FilterChip(
+                            PrimaryChip(
+                                label = conditionLabel(cond),
                                 selected = dialog.condition == cond,
-                                onClick = { vm.onConditionSelected(cond) },
-                                label = { Text(conditionLabel(cond)) }
+                                onClick = { vm.onEvent(AddGameEvent.OnConditionSelected(cond)) }
                             )
                         }
                     }
-                    OutlinedTextField(
+                    PrimaryTextField(
                         value = dialog.editionName,
-                        onValueChange = vm::onEditionNameChanged,
+                        onValueChange = { vm.onEvent(AddGameEvent.OnEditionNameChanged(it)) },
                         label = { Text(stringResource(Res.string.edition_label)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        singleLine = true
                     )
                 }
             },
             confirmButton = {
                 Button(
-                    onClick = vm::onConfirmAddOwned,
+                    onClick = { vm.onEvent(AddGameEvent.OnConfirmAddOwned) },
                     enabled = !state.submitting
                 ) {
                     Text(stringResource(Res.string.done))
                 }
             },
             dismissButton = {
-                TextButton(onClick = vm::onDismissOwnedDialog) {
+                TextButton(onClick = { vm.onEvent(AddGameEvent.OnDismissOwnedDialog) }) {
                     Text(stringResource(Res.string.cancel))
                 }
             }
@@ -530,21 +580,10 @@ fun RowScope.TabItem(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Column(
-        modifier = modifier.weight(1f).clickable { onClick() }.padding(bottom = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = title,
-            fontWeight = FontWeight.Bold,
-            color = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(if (selected) MaterialTheme.colorScheme.secondary else Color.Transparent)
-        )
-    }
+    PrimaryUnderlineTab(
+        title = title,
+        selected = selected,
+        modifier = modifier,
+        onClick = onClick
+    )
 }

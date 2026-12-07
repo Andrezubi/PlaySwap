@@ -3,7 +3,7 @@ package ucb.playswap.feature.game.data.dto
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class LibraryPageDto<T>(
+data class LibraryPageDto<T>(
     val items: List<T>,
     val page: Int,
     val pageSize: Int,
@@ -11,7 +11,7 @@ internal data class LibraryPageDto<T>(
 )
 
 @Serializable
-internal data class ConsoleDto(
+data class ConsoleDto(
     val id: Long,
     val name: String,
     val manufacturer: String,
@@ -19,13 +19,13 @@ internal data class ConsoleDto(
 )
 
 @Serializable
-internal data class ConsoleRefDto(
+data class ConsoleRefDto(
     val id: Long,
     val name: String
 )
 
 @Serializable
-internal data class CatalogGameDto(
+data class CatalogGameDto(
     val id: Long,
     val name: String,
     val picture: String? = null,
@@ -34,7 +34,7 @@ internal data class CatalogGameDto(
 )
 
 @Serializable
-internal data class OwnedCopyDto(
+data class OwnedCopyDto(
     val id: Long,
     val gameId: Long,
     val consoleId: Long,
@@ -47,7 +47,7 @@ internal data class OwnedCopyDto(
 )
 
 @Serializable
-internal data class CreateCopyRequestDto(
+data class CreateCopyRequestDto(
     val gameId: Long,
     val consoleId: Long,
     val condition: String,
@@ -55,7 +55,7 @@ internal data class CreateCopyRequestDto(
 )
 
 @Serializable
-internal data class WishlistItemDto(
+data class WishlistItemDto(
     val id: Long,
     val gameId: Long,
     val title: String,
@@ -65,6 +65,6 @@ internal data class WishlistItemDto(
 )
 
 @Serializable
-internal data class AddWishlistRequestDto(
+data class AddWishlistRequestDto(
     val gameId: Long
 )

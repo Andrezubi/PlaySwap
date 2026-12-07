@@ -30,6 +30,18 @@ data class AddGameState(
     val pendingCopyDialog: PendingCopyDialog? = null
 )
 
+sealed interface AddGameEvent {
+    data class OnLoad(val target: AddGameTarget) : AddGameEvent
+    data class OnSearchQueryChange(val query: String) : AddGameEvent
+    data class OnConsoleFilterChange(val consoleId: Long?) : AddGameEvent
+    data class OnAddToWishlist(val gameId: Long) : AddGameEvent
+    data class OnStartAddOwned(val game: CatalogGame, val console: ConsoleRef) : AddGameEvent
+    data class OnConditionSelected(val condition: GameCondition) : AddGameEvent
+    data class OnEditionNameChanged(val edition: String) : AddGameEvent
+    data object OnDismissOwnedDialog : AddGameEvent
+    data object OnConfirmAddOwned : AddGameEvent
+}
+
 sealed interface AddGameEffect {
     data object AddedAndBack : AddGameEffect
     data class ShowError(val failure: Failure) : AddGameEffect
