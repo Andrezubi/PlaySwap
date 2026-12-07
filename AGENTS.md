@@ -1,246 +1,1286 @@
-# AGENTS.md — PlaySwap
+# AGENTS.md — Arquitectura, MVVM-MVI y Design System
 
-## Precedence (read first)
+# 1. PROYECTO
 
-When sources conflict, follow this order:
+Este proyecto es una aplicación Kotlin Multiplatform desarrollada utilizando tecnologías como:
 
-1. **`docs/decisions.md`** (agreed product/technical decisions and the permitted mockup deviations)
-2. **This file** (engineering rules)
-3. **`PlaySwap.pdf`** (visual design only: layout, hierarchy, styles, assets)
+- Kotlin Multiplatform.
+- Compose Multiplatform.
+- Clean Architecture.
+- MVVM-MVI.
+- Ktor.
+- Koin.
+- Kotlin Serialization.
+- Room.
+- Firebase.
+- gRPC.
+- Design System compartido.
 
-The mockup is the visual reference, **not** the product spec. It contains elements that contradict the product
-(loans, meeting scheduler, password recovery, etc.). Those are listed in `docs/decisions.md` §1 and must NOT be
-implemented. Outside that list, preserve the existing UI exactly.
+El proyecto debe mantener una arquitectura organizada, escalable, mantenible y uniforme en todas sus funcionalidades.
 
-If the code, schema or mockup conflicts with these documents in a way not already covered, **stop and report the
-exact conflict**; do not silently change product behavior or the database.
+El objetivo arquitectónico es utilizar:
 
-## Academic rubric
+1. Clean Architecture para separar responsabilidades.
+2. MVVM-MVI para administrar el estado y las interacciones de las pantallas.
+3. Design System para centralizar los estilos, tokens y componentes visuales.
+4. Koin para gestionar la inyección de dependencias.
 
-Follow the course rubric for graded deliverables and `docs/decisions.md`
-for product behavior. Track all 11 criteria and their evidence in `tasks.md`.
-Android is the graded platform. Keep shared code KMP-compatible.
+Estas reglas deben respetarse en todas las funcionalidades nuevas y existentes.
 
-- Deliver the first end-to-end slice before expanding secondary features:
-  sign in as two users, find a game, propose a temporary exchange, accept it
-  as the receiver, and verify that it remains visible after restarting the app.
-- Use Ktor REST for the connectivity criterion. Keep application data in the
-  backend and use the approved MySQL schema.
-- Use feature-first Clean Architecture (`data`, `domain`, `presentation`).
-  Keep `domain` independent of frameworks. In presentation, use ViewModels
-  with immutable UI state, user events, and one-time effects. Wire dependencies
-  through Koin.
-- Verify business rules and ViewModel behavior with unit tests. Add automated
-  Android Compose UI tests for successful proposal submission and for a failed
-  submission that shows an error and stays on the form.
-- Centralize design tokens and reusable components. Link the original Figma
-  file or its official export and record the frames verified against the app.
-- Show an observable Firebase Remote Config change and test the compiled
-  defaults when Firebase is unavailable.
-- Demonstrate a notification triggered by a real exchange event. Register devices in Firestore through the authenticated backend. Keep the
-  inbox and read state in MySQL. Verify whether the instructor also requires an Android
-  system notification before closing this criterion.
-- Move visible labels, errors, and notification messages into localized
-  Spanish and English resources. Confirm whether the instructor requires
-  a specific Localize integration and record its status separately.
-- Record exact build and test commands and their results. Keep criteria
-  pending when evidence depends on a device, account, or external file
-  that is unavailable. Include a repeatable Android demo in the README.
+---
 
-## Product contract
+# 2. REGLAS PRINCIPALES
 
-PlaySwap is an Android-first KMP app for temporary video-game exchanges in Cochabamba, Bolivia. Users discover
-nearby gamers, list physical game copies, manage a wishlist, propose exchanges, coordinate in chat, and review
-the other participant after a completed exchange.
+## 2.1. Prioridad de la arquitectura
 
-An exchange is **temporary**: games are lent both ways for a period and then returned. It is not a sale, not a
-permanent transfer, and has no money involved. Participants agree on `StartDate` and `DueDate` and coordinate
-place and time in chat.
+La aplicación debe utilizar obligatoriamente Clean Architecture y el patrón MVVM-MVI.
 
-Do NOT add: a loan table/module, a meeting-place or time scheduler, a formal return-confirmation workflow,
-payments, password recovery, presence ("active now"), or local relational persistence.
+No basta con crear carpetas que tengan nombres como data, domain y presentation.
 
-## Mandatory rules
+Se debe implementar realmente la separación de responsabilidades y la comunicación entre todas las capas.
 
-1. Before editing, inspect: repository, Git status, Gradle setup/catalog, source tree, navigation, DI, themes,
-   resources, current screens, backend (if any), the latest local SQL schema (`DATABASE.txt` and the actual DB), `docs/decisions.md`, and
-   `PlaySwap.pdf`. Record the baseline in `tasks.md`.
-2. Preserve the existing UI, visual hierarchy, styles and supplied drawables. Connect screens to functionality;
-   do not redesign them. Only the deviations in `docs/decisions.md` §1 are allowed.
-3. Use KMP, Compose Multiplatform, Ktor Client, kotlinx.serialization, Koin, ViewModel, StateFlow, SharedFlow and
-   Navigation Compose. Keep existing dependency versions unless a concrete compatibility issue requires a change.
-4. Feature-first Clean Architecture with `data`, `domain`, `presentation` per feature. No `application` layer in
-   the mobile app.
-5. API-first. No Room or other local relational DB for application data. Leave `core/database` unused; remove it
-   only if safe and necessary.
-6. No fake production repositories/data. Mocks are for tests and previews only.
-7. Keep code simple. No unnecessary frameworks, abstractions, dependencies, or unrelated refactors.
-8. Build and test incrementally. Never claim completion without passing the acceptance criteria in `tasks.md`.
-9. Never commit secrets: DB credentials, JWT keys, Firebase service-account JSON, private API keys.
-10. Do not change the database schema without explicit approval. Proposed extensions live in
-    `docs/decisions.md` §6 with a status line; apply only those marked `APPROVED`.
+Cada funcionalidad debe utilizar los componentes arquitectónicos que le corresponden.
 
-## Scope
+## 2.2. Regla fundamental: no reinventar la lógica
 
-In scope: registration/login (no recovery); home, recommendations, nearby matches; game and gamer search with
-console and distance filters; personal library CRUD (physical copies); wishlist; exchange proposals, pending /
-active / history views and lifecycle; one-to-one chat and exchange-linked conversations; profile editing and
-console management (incl. primary console); reviews after completed exchanges; in-app notifications and FCM;
-settings, Spanish/English, Light/Dark.
+Cuando se trabaje sobre funcionalidades existentes:
 
-Out of scope: buying/selling, permanent transfers, loans as a separate concept, meeting places/times managed by
-the app, formal return confirmation, password recovery, presence, local relational persistence. Android is the only required platform; keep shared code KMP-compatible.
+- Conservar todas las operaciones.
+- Conservar las reglas de negocio.
+- Conservar los cálculos.
+- Conservar las validaciones.
+- Conservar los parámetros.
+- Conservar los resultados.
+- Conservar los contratos.
+- Conservar los flujos de ejecución.
+- Conservar los mensajes.
+- Conservar el comportamiento de los componentes.
 
-## Existing mobile project
+Si una pantalla realiza actualmente una operación, esa misma operación debe continuar realizándose después de la refactorización.
 
-Package root `kotlin/ucb/playswap/` (namespace `ucb.playswap`, preserve it). Known areas: `core/network/KtorClient.kt`,
-`core/theme/` (`PlaySwapIcons.kt`, `PlaySwapTheme.kt`), `di/` (database, data, domain, network, platform,
-presentation modules + Koin init), `navigation/` (`AppNavHost.kt`, `NavRoute.kt`), feature stubs for auth, chat,
-exchange, game, home, profile, `core/database/` scaffolding, and drawables for covers, avatars, illustrations, icons.
+La diferencia es que debe ejecutarse desde la capa arquitectónica correspondiente.
 
-Inspect each file; do not assume stubs are correct and do not delete existing code without need.
+**La lógica se traslada a su responsabilidad correcta, no se reinventa ni se reemplaza por una implementación diferente.**
 
-Feature layout (create only what is needed):
+## 2.3. Uniformidad obligatoria
+
+Todas las secciones y pantallas deben seguir la misma arquitectura.
+
+No se permite:
+
+- Implementar MVVM-MVI solamente en algunas pantallas.
+- Mantener pantallas que llamen directamente a servicios.
+- Mantener llamadas HTTP dentro de Composable.
+- Mantener lógica de acceso a datos dentro de la UI.
+- Mantener operaciones de negocio directamente en las pantallas.
+- Crear funcionalidades nuevas utilizando patrones diferentes sin justificación.
+- Mezclar responsabilidades entre Data, Domain y Presentation.
+
+La arquitectura debe ser uniforme en toda la aplicación.
+
+## 2.4. Regla de análisis previo
+
+Antes de modificar cualquier archivo:
+
+1. Analizar la estructura existente.
+2. Identificar patrones utilizados en funcionalidades similares.
+3. Revisar las implementaciones existentes.
+4. Identificar las dependencias.
+5. Revisar la arquitectura actual.
+6. Identificar los archivos que deben modificarse.
+7. Identificar los archivos que deben crearse.
+8. Explicar los cambios arquitectónicos necesarios.
+
+Para una refactorización integral previamente autorizada, presentar el plan antes de comenzar y proceder dentro del alcance autorizado.
+
+No ampliar el alcance sin autorización.
+
+## 2.5. Modificaciones permitidas
+
+Modificar únicamente los archivos necesarios para cumplir la tarea.
+
+No:
+
+- Cambiar nombres de paquetes sin necesidad.
+- Mover archivos innecesariamente.
+- Cambiar Gradle sin necesidad.
+- Actualizar dependencias sin autorización.
+- Cambiar versiones de Kotlin.
+- Cambiar versiones de Compose.
+- Eliminar código existente que todavía se utiliza.
+- Reemplazar una implementación funcional por otra diferente sin justificarlo.
+- Crear abstracciones innecesarias.
+- Duplicar implementaciones.
+
+---
+
+# 3. CLEAN ARCHITECTURE
+
+Las capas principales son:
+
+- presentation
+- domain
+- data
+
+La dirección de las dependencias debe respetar el principio de inversión de dependencias:
+
+**Presentation → Domain ← Data**
+
+Domain no debe depender de Presentation ni de implementaciones concretas de Data.
+
+Data implementa los contratos definidos en Domain.
+
+## 3.1. Estructura obligatoria
+
+Cada funcionalidad debe organizarse siguiendo esta estructura de referencia:
 
 ```text
-feature/<feature>/
-  data/datasource/
-  data/dto/
-  data/mapper/
-  data/repository/
-  domain/model/
-  domain/repository/
-  domain/usecase/
-  presentation/screen/
-  presentation/component/
-  presentation/viewmodel/
-  presentation/state/
+feature/
+│
+├── data/
+│   │
+│   ├── datasource/
+│   │   └── FeatureRemoteDataSource.kt
+│   │
+│   ├── dto/
+│   │   ├── FeatureDto.kt
+│   │   └── AdditionalDto.kt
+│   │
+│   ├── mapper/
+│   │   └── FeatureMapper.kt
+│   │
+│   ├── repository/
+│   │   └── FeatureRepositoryImpl.kt
+│   │
+│   └── service/
+│       └── FeatureService.kt
+│
+├── domain/
+│   │
+│   ├── model/
+│   │   └── FeatureModel.kt
+│   │
+│   ├── repository/
+│   │   └── FeatureRepository.kt
+│   │
+│   └── usecase/
+│       ├── GetFeatureUseCase.kt
+│       ├── CreateFeatureUseCase.kt
+│       ├── UpdateFeatureUseCase.kt
+│       └── DeleteFeatureUseCase.kt
+│
+└── presentation/
+    │
+    ├── screen/
+    │   └── FeatureScreen.kt
+    │
+    └── viewmodel/
+        ├── FeatureViewModel.kt
+        ├── FeatureState.kt
+        ├── FeatureEvent.kt
+        └── FeatureEffect.kt
 ```
 
-Domain must not depend on Ktor, Firebase, Compose, DTOs or data implementations. Repositories expose domain
-models, not DTOs. ViewModels expose immutable `StateFlow`; one-time effects use `SharedFlow`. Business rules stay
-out of composables. Handle loading, empty, error, success and duplicate-submit states. Collect state
-lifecycle-aware. Never swallow errors.
+Los nombres deben adaptarse a cada funcionalidad.
 
-## Mobile stack
+No crear archivos vacíos ni componentes que no tengan una responsabilidad real.
 
-KMP + Compose Multiplatform; Ktor Client + kotlinx.serialization; Koin; ViewModel; StateFlow/SharedFlow;
-Navigation Compose; Firebase Cloud Messaging; Firebase Remote Config. Firebase APIs stay behind data/platform
-abstractions and never leak into domain. Images are uploaded through the backend (see `docs/decisions.md` §5), so
-the app does **not** need the Firebase Storage SDK. Session token and preferences storage: see
-`docs/decisions.md` §5.
+Cuando una funcionalidad tenga varias pantallas relacionadas, organizar sus ViewModels y States de manera que cada pantalla tenga una gestión de estado clara y coherente.
 
-## Backend stack
+La estructura debe conservar una organización consistente.
 
-Create a separate backend if none exists:
+## 3.2. DATA
+
+Contiene las implementaciones relacionadas con el acceso a datos.
+
+### datasource/
+
+- Interfaces de acceso a fuentes de datos.
+- Operaciones de acceso remoto y local.
+- Abstracciones necesarias para desacoplar las fuentes de datos.
+
+### dto/
+
+- Modelos de transferencia de datos.
+- Estructuras de respuestas.
+- Estructuras de solicitudes.
+- Anotaciones de serialización.
+
+### mapper/
+
+- Conversión de DTO a modelos de dominio.
+- Conversión de modelos de dominio a DTO cuando corresponda.
+- Transformaciones necesarias para adaptar las fuentes de datos.
+
+No introducir reglas de negocio en los mappers.
+
+### repository/
+
+- Implementaciones de los contratos de Domain.
+- Coordinación de fuentes de datos.
+- Conservación de resultados y errores.
+
+### service/
+
+- Comunicación con API.
+- Comunicación con Firebase.
+- Acceso a Room.
+- Comunicación gRPC.
+- Integraciones externas.
+
+Mantener las implementaciones tecnológicas existentes.
+
+## 3.3. DOMAIN
+
+Contiene los modelos y contratos independientes de las tecnologías externas.
+
+### model/
+
+Modelos de dominio independientes de los DTO.
+
+### repository/
+
+Interfaces que definen las operaciones disponibles para la aplicación.
+
+### usecase/
+
+Cada operación debe estar organizada mediante casos de uso cuando corresponda.
+
+Ejemplos:
+
+- GetFeatureUseCase.
+- GetFeatureByIdUseCase.
+- CreateFeatureUseCase.
+- UpdateFeatureUseCase.
+- DeleteFeatureUseCase.
+
+Los UseCase deben ser el punto de acceso del ViewModel a las operaciones de Domain.
+
+No deben contener lógica de presentación ni depender de servicios concretos.
+
+## 3.4. PRESENTATION
+
+Contiene las pantallas, ViewModels y componentes de estado.
+
+Las pantallas deben estar separadas de la lógica de acceso a datos.
+
+Cada pantalla debe utilizar el ViewModel correspondiente.
+
+No realizar llamadas HTTP, consultas a bases de datos ni operaciones directas sobre servicios desde las Composable.
+
+---
+
+# 4. MVVM-MVI — PATRÓN OBLIGATORIO
+
+El patrón MVVM-MVI es uno de los requisitos arquitectónicos más importantes del proyecto.
+
+Se debe implementar realmente en todas las funcionalidades y pantallas.
+
+## 4.1. ViewModel
+
+Cada pantalla que gestione estado e interacciones debe contar con su ViewModel correspondiente.
+
+Responsabilidades:
+
+- Recibir Events.
+- Ejecutar UseCase.
+- Gestionar el State.
+- Actualizar el State.
+- Emitir Effects.
+- Gestionar operaciones asíncronas.
+- Coordinar las operaciones de presentación.
+- Gestionar los estados de carga y error.
+
+El ViewModel no debe acceder directamente a servicios, DataSource, DAO ni implementaciones de Repository.
+
+Debe utilizar los UseCase de Domain.
+
+## 4.2. State
+
+Cada pantalla debe tener un State que represente su estado actual.
+
+Ejemplo:
+
+```kotlin
+data class FeatureState(
+    val items: List<FeatureModel> = emptyList(),
+    val isLoading: Boolean = false,
+    val error: String? = null
+)
+```
+
+Reglas:
+
+- Utilizar data class.
+- Mantener estados inmutables.
+- Utilizar StateFlow.
+- Actualizar mediante copy().
+- Evitar estados duplicados.
+- Representar los datos necesarios para renderizar la pantalla.
+- Mantener los estados existentes y su comportamiento.
+
+## 4.3. Event
+
+Cada pantalla debe tener sus Events.
+
+Ejemplo:
+
+```kotlin
+sealed interface FeatureEvent {
+
+    data object OnLoad : FeatureEvent
+
+    data object OnRefresh : FeatureEvent
+
+    data class OnSelectItem(
+        val id: String
+    ) : FeatureEvent
+
+}
+```
+
+Los Events representan las intenciones del usuario.
+
+Ejemplos:
+
+- Cargar información.
+- Actualizar.
+- Buscar.
+- Filtrar.
+- Seleccionar.
+- Registrar.
+- Editar.
+- Eliminar.
+- Confirmar.
+- Cancelar.
+- Reintentar.
+
+La UI debe comunicar las acciones mediante Events.
+
+## 4.4. Effect
+
+Cada pantalla debe tener sus Effects cuando existan acciones de una sola ejecución.
+
+Ejemplo:
+
+```kotlin
+sealed interface FeatureEffect {
+
+    data class ShowToast(
+        val message: String
+    ) : FeatureEffect
+
+    data class ShowError(
+        val message: String
+    ) : FeatureEffect
+
+}
+```
+
+Los Effects pueden utilizarse para:
+
+- Notificaciones.
+- Navegación.
+- Mensajes.
+- Diálogos.
+- Acciones puntuales.
+- Resultados de operaciones.
+
+Utilizar SharedFlow o el mecanismo equivalente existente para comunicar estos efectos.
+
+No almacenar acciones de una sola ejecución como si fueran estados permanentes.
+
+## 4.5. Flujo obligatorio
 
 ```text
-backend/
-  PlaySwap.Api/             # Controllers, middleware, Program.cs
-  PlaySwap.Application/     # DTOs, interfaces, services, validators
-  PlaySwap.Domain/          # Entities, enums, business rules
-  PlaySwap.Infrastructure/  # EF Core, MySQL, auth, Firebase
-  PlaySwap.Tests/
+UI / SCREEN
+     |
+     v
+   EVENT
+     |
+     v
+ VIEWMODEL
+     |
+     +----------+
+     |          |
+     v          v
+   STATE      USECASE
+     |          |
+     |          v
+     |        DOMAIN
+     |          |
+     |          v
+     |      REPOSITORY
+     |          |
+     |          v
+     |         DATA
+     |          |
+     |          v
+     |      DATASOURCE
+     |          |
+     |          v
+     |        SERVICE
+     |          |
+     |          v
+     |      DATA SOURCE
+     |
+     v
+    UI
+
+ VIEWMODEL
+     |
+     v
+   EFFECT
+     |
+     v
+  ACCIÓN ÚNICA
 ```
 
-ASP.NET Core Web API on **.NET 10**, EF Core, **MySQL 9**, JWT bearer, Swagger/OpenAPI, Firebase Admin SDK (FCM),
-Google Cloud Storage client for images. Verify that the chosen MySQL EF Core provider (e.g. Pomelo) supports both
-.NET 10 and MySQL 9 before pinning versions; if it does not, report it instead of silently switching provider.
-Adapt to any existing backend convention. No CQRS/MediatR without a concrete need. Use DTOs; never expose EF
-entities.
+**No basta con crear los cuatro archivos. Deben estar conectados y funcionar conjuntamente.**
 
-Backend responsibilities: validate input; enforce business rules and authorization; hash passwords; issue and
-validate JWTs; persist via EF Core; document REST endpoints; persist in-app notifications; dispatch FCM; protect
-image operations; paginate; return consistent errors.
+---
 
-### Authentication
+# 5. REVISIÓN INTEGRAL DE TODAS LAS PANTALLAS Y ARCHIVOS
 
-Email + password, application-managed, JWT issued by the API. Firebase is only for push and storage. Use ASP.NET
-Core Identity `PasswordHasher<TUser>` (no custom crypto). Issuer, audience, signing key and expiry come from
-secure configuration; validate signature, issuer, audience and lifetime. Derive identity from claims, never from
-a client-supplied user ID. No token refresh unless explicitly added to the contract.
+Cuando se solicite una refactorización arquitectónica:
 
-### Database / EF Core
+Se debe revisar toda la aplicación, no solamente las pantallas principales.
 
-The latest local MySQL schema is the source of truth. `DATABASE.txt` (repo root) holds the SQL script for
-`SwapPlayDB` and is the schema snapshot to start from. If the actual DB differs from it, report the difference
-instead of silently choosing one. It has 13 tables: `User`,
-`Console`, `Game`, `GameConsoleCompatibility`, `UserConsoles`, `GameCopy`, `UserWishlist`, `Exchange`,
-`ExchangeItems`, `Review`, `Conversation`, `Message`, `Notification`. It already includes
-`Exchange.StartDate DATETIME NULL` and `Exchange.DueDate DATETIME NULL`; still verify against the actual DB.
+Revisar:
 
-Mappings to preserve: explicit mapping of reserved table `User`; unsigned INT IDs/FKs consistently; composite PKs
-`GameConsoleCompatibility(GameId, ConsoleId)` and `UserConsoles(UserId, ConsoleId)`; `GameCopy` unique
-`(Id, UserId)` and FK to the compatibility pair; `ExchangeItems (GameCopyId, OfferedByUserId)` ownership FK;
-`UserWishlist` unique `(UserId, GameId)`; `Conversation.ExchangeId` nullable unique; all FKs, indexes, checks,
-defaults, nullability and delete behaviors; `` `Condition` `` is a reserved word and must be quoted/mapped.
+- Todas las pantallas.
+- Todas las secciones.
+- Todos los formularios.
+- Todas las pantallas secundarias.
+- Pantallas de detalle.
+- Componentes reutilizables.
+- ViewModels.
+- Servicios.
+- Repositorios.
+- DataSource.
+- Modelos.
+- DTO.
+- Mappers.
+- UseCase.
+- Módulos de inyección.
+- Navegación.
+- Componentes de presentación.
+- Componentes de estado.
+- Integraciones externas.
+- Design System.
 
-Do not rename tables/columns. Compare EF metadata/migrations with the actual DB. Never apply destructive
-migrations. All timestamps are stored and exchanged in UTC (configure the provider so `DATETIME` values round-trip
-as UTC).
+Identificar las responsabilidades incorrectamente ubicadas.
 
-## Firebase
+Si una pantalla contiene operaciones de acceso a datos, trasladarlas a Data mediante las abstracciones de Domain.
 
-- **FCM:** register/refresh/remove device tokens for the authenticated user through Firestore (see `docs/decisions.md` §6). The
-  `Notification` row is persisted before or alongside push dispatch; push failure never removes it. Remove invalid
-  tokens when FCM reports them. Never log or expose tokens or credentials.
-- **Storage:** images go to Firebase Storage via authenticated backend upload; VARCHAR columns store stable object
-  paths, not URLs or blobs. Enforce type, size, path and ownership. No service-account credentials in the app.
-- **Remote Config:** parameters, types and defaults are in `docs/decisions.md` §7. Provide safe defaults, validate
-  fetched values, centralize access behind an interface, handle unavailability. It is never used for
-  authorization or business-rule enforcement.
+Si una pantalla contiene operaciones que corresponden a casos de uso, trasladarlas a Domain.
 
-## Location and discovery
+Si una pantalla gestiona estados directamente, integrarla con su ViewModel.
 
-Use device location only for nearby discovery and distance filtering; request permission only when needed and
-handle denial/GPS unavailable. Send coordinates only for nearby discovery. Never expose another user's exact
-coordinates; return approximate distance (rounded). Console and distance filters run server-side with pagination.
-Non-location search must keep working. No meeting-point selection, routes or scheduling.
+Si una pantalla no utiliza MVVM-MVI, adaptarla.
 
-## Localization and themes
+Si existen componentes que mezclan responsabilidades, separarlos sin modificar su funcionamiento.
 
-Spanish and English are required and user-selectable in Settings. Use Compose Multiplatform resources; no hardcoded
-visible strings in composables or ViewModels; every new string needs both translations. Distinct Light and Dark
-palettes that preserve PlaySwap's identity (the PDF shows both). Format dates/times/distances per locale.
+**No dejar pantallas ni funcionalidades fuera de la arquitectura objetivo.**
 
-## API/client conventions
+---
 
-REST + DTOs. Centralize Ktor base URL, JSON, timeouts, error mapping and JWT attachment. Distinguish validation,
-unauthorized, not-found, conflict, network and server errors; never surface raw exceptions. Pagination convention
-is in `docs/decisions.md` §5. UTC timestamps in the API; convert for display.
+# 6. DESIGN SYSTEM
 
-## Security
+El proyecto debe utilizar un Design System compartido, centralizado y reutilizable.
 
-Validate all input server-side. Enforce authorization on every resource and nested ID (prevent IDOR): only
-conversation participants read/send messages; only exchange participants access exchanges; users modify only
-their own profile, library, wishlist, consoles and device tokens. Rate-limit auth endpoints. Do not log passwords,
-JWTs, FCM tokens, service credentials or private message content. Sanitize upload paths. Production CORS must be
-restrictive.
+Si el Design System no existe, se debe crear.
 
-## Testing
+Si ya existe, se debe auditar, reorganizar y adaptar a una estructura coherente.
 
-Required: unit tests, integration tests, and automated Android UI tests.
-A separate black-box API suite is optional.
+El Design System debe ser utilizado por todas las pantallas de la aplicación.
 
-- Mobile: use cases/business rules, ViewModel state/effects, DTO↔domain mappers, repository/data-source
-  integration (e.g. Ktor MockEngine), auth/session/error mapping, exchange rules, distance filters, chat and
-  notification behavior.
-- Backend: service/rule unit tests; integration tests against a disposable **MySQL 9 via Testcontainers
-  (`mysql:9`, requires Docker)** for EF mappings, constraints and transactions; in-process JWT auth integration;
-  ownership, exchange transitions/concurrency, chat membership, review eligibility, notification persistence.
-  Firebase test doubles for unit tests. EF Core InMemory does **not** count as MySQL coverage. Never use
-  production DB or Firebase credentials.
+No debe existir una implementación visual diferente para cada sección cuando se trate de componentes que pertenecen al sistema de diseño.
 
-## Workflow and done criteria
+## 6.1. Objetivo
 
-Work in the vertical slices of `tasks.md`, in order. Before each slice: write/update the endpoint + DTO contract
-in `docs/api-contract.md`. After each slice: wire DI/navigation, add tests, update `tasks.md`.
+Centralizar:
 
-A feature is done only when its existing UI is API-backed, has loading/empty/error/success behavior, has
-server-side validation and authorization, follows the architecture, works in both languages and themes, and its
-tests pass.
+- Colores.
+- Tipografía.
+- Espaciados.
+- Formas.
+- Temas.
+- Componentes atómicos.
+- Iconos.
+- Estilos reutilizables.
 
-Before final completion: Android app builds; .NET 10 backend builds; mobile and backend tests pass (backend against
-MySQL 9); Swagger documents all endpoints; protected endpoints reject anonymous access; no secrets committed;
-ES/EN and Light/Dark complete; UI matches the mockup except the permitted deviations; `tasks.md` records results,
-blockers and limitations.
+Todas las pantallas deben consumir los recursos del Design System.
+
+La UI debe mantener su apariencia actual.
+
+**La centralización visual no autoriza a modificar el diseño existente.**
+
+Si actualmente un botón tiene un color, tamaño, forma o tipografía determinados, esos valores deben conservarse al trasladar su implementación al Design System.
+
+No aplicar estilos nuevos por iniciativa propia.
+
+## 6.2. Estructura del Design System
+
+Utilizar como referencia la siguiente organización:
+
+```text
+ds/
+│
+├── build.gradle.kts
+│
+└── src/
+    │
+    └── commonMain/
+        │
+        └── kotlin/
+            │
+            └── edu/
+                │
+                └── ucb/
+                    │
+                    └── ds/
+                        │
+                        ├── theme/
+                        │   ├── Color.kt
+                        │   ├── Type.kt
+                        │   ├── Theme.kt
+                        │   ├── Shape.kt
+                        │   └── Spacing.kt
+                        │
+                        ├── components/
+                        │   │
+                        │   ├── buttons/
+                        │   │   └── PrimaryButton.kt
+                        │   │
+                        │   ├── textfields/
+                        │   │   └── PrimaryTextField.kt
+                        │   │
+                        │   ├── cards/
+                        │   │   └── PrimaryCard.kt
+                        │   │
+                        │   ├── surfaces/
+                        │   │   └── PrimarySurface.kt
+                        │   │
+                        │   ├── lists/
+                        │   │   └── PrimaryList.kt
+                        │   │
+                        │   └── labels/
+                        │       └── PrimaryLabel.kt
+                        │
+                        └── icons/
+                            └── UserIcon.kt
+```
+
+Esta estructura es una referencia organizativa.
+
+Adaptar los nombres a los componentes existentes y evitar duplicaciones.
+
+No crear componentes que no tengan una utilidad real.
+
+## 6.3. Design Tokens
+
+Definir los tokens centralizados.
+
+### Colors
+
+Como mínimo:
+
+- Primary.
+- Secondary.
+- Background.
+- Error.
+
+También pueden existir otros tokens si la aplicación los necesita actualmente:
+
+- Surface.
+- OnPrimary.
+- OnSecondary.
+- OnBackground.
+- OnSurface.
+- Border.
+- Disabled.
+- Success.
+- Warning.
+
+Los valores deben corresponder a los colores que ya utiliza la aplicación.
+
+No inventar una nueva paleta.
+
+### Typography
+
+Centralizar:
+
+- Heading.
+- Body.
+- Label.
+
+También pueden definirse variantes para los tamaños y pesos tipográficos existentes.
+
+Mantener las tipografías actuales.
+
+### Spacing
+
+Centralizar los espaciados.
+
+Valores de referencia:
+
+- Small: 4.dp.
+- Medium: 8.dp.
+- Large: 16.dp.
+
+Si la aplicación utiliza otros espaciados, conservarlos e incorporarlos como tokens adicionales.
+
+No sustituir valores existentes por los valores de referencia si esto modifica la interfaz.
+
+### Shape
+
+Centralizar las formas y radios utilizados actualmente.
+
+Mantener los bordes, radios y proporciones originales.
+
+## 6.4. Forma de acceso
+
+El Design System debe proporcionar una API consistente.
+
+Ejemplo:
+
+```kotlin
+MyProjectTheme.colors.primary
+MyProjectTheme.colors.secondary
+MyProjectTheme.colors.background
+
+MyProjectTheme.typography.heading
+MyProjectTheme.typography.body
+MyProjectTheme.typography.label
+
+MyProjectTheme.spacing.small
+MyProjectTheme.spacing.medium
+MyProjectTheme.spacing.large
+```
+
+Los nombres pueden adaptarse a la implementación real, pero deben ser consistentes y fáciles de utilizar.
+
+## 6.5. Componentes atómicos
+
+Centralizar los componentes visuales reutilizables.
+
+Como mínimo, revisar:
+
+- Botones.
+- Campos de texto.
+- Cards.
+- Surfaces.
+- Listas.
+- Labels.
+- Iconos.
+
+Cada componente debe:
+
+- Ser reutilizable.
+- Tener parámetros claros.
+- Utilizar los Design Tokens.
+- Mantener los estilos originales.
+- Evitar lógica de negocio.
+- Evitar dependencias de funcionalidades específicas.
+- Mantener compatibilidad con Compose Multiplatform.
+
+No duplicar un mismo componente en distintas secciones cuando puede utilizarse el componente compartido.
+
+Los componentes específicos de una funcionalidad pueden permanecer en su módulo correspondiente.
+
+## 6.6. Theme
+
+Implementar un tema centralizado que permita acceder a los tokens.
+
+El Theme debe proporcionar:
+
+- Colores.
+- Tipografía.
+- Espaciados.
+- Formas.
+- Configuraciones visuales existentes.
+
+Todas las pantallas deben utilizar el Theme del Design System.
+
+No crear temas independientes para cada funcionalidad si deben compartir el mismo sistema de diseño.
+
+Conservar los modos de tema que ya existan.
+
+---
+
+# 7. CONFIGURACIÓN Y PUBLICACIÓN DEL DESIGN SYSTEM
+
+El Design System debe funcionar como una biblioteca compartida que pueda consumirse desde el proyecto principal.
+
+Utilizar como referencia la siguiente configuración.
+
+## 7.1. Configuración de Gradle
+
+En el módulo del Design System, revisar la configuración del plugin:
+
+```kotlin
+plugins {
+    id("maven-publish")
+}
+```
+
+Configurar:
+
+```kotlin
+group = "edu.ucb.ds"
+version = "1.0.0-SNAPSHOT"
+```
+
+La biblioteca debe mantener una configuración compatible con Kotlin Multiplatform y Compose Multiplatform.
+
+No modificar las versiones existentes de las tecnologías sin autorización.
+
+No reemplazar la configuración del proyecto si ya existe una configuración equivalente y funcional.
+
+## 7.2. Publicación local
+
+El Design System debe poder publicarse en Maven Local utilizando:
+
+```bash
+./gradlew publishToMavenLocal
+```
+
+Comprobar que la publicación genere correctamente los artefactos necesarios.
+
+No considerar la publicación exitosa únicamente porque Gradle no muestre errores iniciales.
+
+Verificar que la dependencia pueda resolverse desde el proyecto consumidor.
+
+## 7.3. Configuración del proyecto consumidor
+
+En el `settings.gradle.kts` del proyecto consumidor, revisar la configuración de repositorios.
+
+Debe incluir `mavenLocal()` dentro de los repositorios de resolución de dependencias.
+
+Ejemplo:
+
+```kotlin
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        mavenLocal()
+    }
+}
+```
+
+No eliminar los repositorios existentes.
+
+Mantener la configuración original y agregar Maven Local cuando corresponda.
+
+## 7.4. Dependencia del Design System
+
+En las dependencias de `commonMain` del proyecto consumidor:
+
+```kotlin
+commonMain.dependencies {
+    implementation("edu.ucb.ds:shared:1.0.0-SNAPSHOT")
+}
+```
+
+Verificar que el nombre real del artefacto publicado sea `shared`.
+
+Si el módulo utiliza otro nombre, comprobar su configuración de publicación y ajustar la dependencia al artefacto real.
+
+No asumir que el nombre del módulo y el nombre del artefacto son necesariamente iguales.
+
+## 7.5. Compatibilidad de dependencias
+
+El proyecto del Design System y el proyecto consumidor deben tener configuraciones compatibles.
+
+Revisar:
+
+- `libs.versions.toml` del proyecto principal.
+- `libs.versions.toml` del Design System.
+- Versiones de Kotlin.
+- Versiones de Compose.
+- Plugins.
+- Dependencias compartidas.
+- Configuración de Kotlin Multiplatform.
+- Configuración de Compose Compiler cuando corresponda.
+
+Si existen incompatibilidades, identificarlas y documentarlas.
+
+No actualizar versiones automáticamente.
+
+No introducir versiones diferentes sin justificar su necesidad.
+
+Priorizar la reutilización de las versiones compatibles que ya utiliza el proyecto principal.
+
+---
+
+# 8. INTEGRACIÓN DEL DESIGN SYSTEM EN TODAS LAS PANTALLAS
+
+El Design System no debe quedarse como una biblioteca aislada.
+
+Se debe integrar realmente en toda la aplicación.
+
+Revisar todas las pantallas y componentes visuales.
+
+Identificar:
+
+- Botones duplicados.
+- Campos de texto duplicados.
+- Cards duplicadas.
+- Estilos repetidos.
+- Colores declarados directamente.
+- Tipografías declaradas directamente.
+- Espaciados repetidos.
+- Formas y radios repetidos.
+- Iconos compartidos.
+
+Cuando un componente pertenezca al Design System, utilizar su implementación compartida.
+
+Reemplazar las implementaciones locales únicamente cuando el componente compartido pueda reproducir exactamente su apariencia y comportamiento.
+
+No reemplazar componentes específicos que tengan una función diferente.
+
+No modificar las interacciones de los componentes.
+
+No modificar los formularios.
+
+No modificar la distribución de las pantallas.
+
+No cambiar las animaciones.
+
+No modificar las dimensiones visuales.
+
+**El resultado debe ser una UI visualmente idéntica, pero con estilos y componentes centralizados.**
+
+---
+
+# 9. COMPOSE MULTIPLATFORM
+
+Seguir las convenciones de Compose Multiplatform.
+
+Las Composable deben:
+
+- Ser pequeñas y reutilizables.
+- Recibir parámetros cuando corresponda.
+- Evitar lógica de negocio.
+- Utilizar ViewModel para administrar el estado.
+- Observar State.
+- Enviar Events.
+- Consumir Effects.
+- Utilizar componentes del Design System.
+- Mantener las implementaciones visuales existentes.
+
+No colocar llamadas HTTP directamente dentro de una Composable.
+
+No colocar operaciones de base de datos dentro de una Composable.
+
+No utilizar servicios directamente desde las pantallas.
+
+Mantener las implementaciones compatibles con los targets existentes.
+
+Priorizar `commonMain` cuando la implementación sea compartida y sea compatible con las plataformas.
+
+No mover código específico de plataforma a `commonMain` si utiliza APIs que no son multiplataforma.
+
+---
+
+# 10. INYECCIÓN DE DEPENDENCIAS CON KOIN
+
+Organizar la inyección de dependencias respetando la separación arquitectónica.
+
+## 10.1. DataModule
+
+Registrar:
+
+- DataSource.
+- Service.
+- RepositoryImpl.
+- Interfaces de Repository.
+
+Ejemplo:
+
+```kotlin
+val dataModule = module {
+
+    single<FeatureRemoteDataSource> {
+        FeatureService()
+    }
+
+    single<FeatureRepository> {
+        FeatureRepositoryImpl(get())
+    }
+
+}
+```
+
+## 10.2. DomainModule
+
+Registrar los UseCase.
+
+```kotlin
+val domainModule = module {
+
+    factory {
+        GetFeatureUseCase(get())
+    }
+
+}
+```
+
+## 10.3. PresentationModule
+
+Registrar los ViewModel.
+
+```kotlin
+val presentationModule = module {
+
+    viewModelOf(::FeatureViewModel)
+
+}
+```
+
+## 10.4. Reglas
+
+- Evitar registros duplicados.
+- Evitar dependencias circulares.
+- Mantener los scopes necesarios.
+- Mantener la inicialización existente.
+- Garantizar que cada ViewModel pueda resolverse.
+- Garantizar que los UseCase reciban sus dependencias.
+- Garantizar que los Repository utilicen las implementaciones correctas.
+
+---
+
+# 11. NAVEGACIÓN
+
+Mantener el sistema de navegación existente.
+
+Revisar la conexión entre:
+
+```text
+AppNavHost
+    |
+    v
+NavRoute
+    |
+    v
+FeatureScreen
+    |
+    v
+FeatureViewModel
+```
+
+Conservar:
+
+- Todas las rutas.
+- Argumentos.
+- Parámetros.
+- Destinos.
+- Transiciones.
+- Navegación hacia atrás.
+- Comportamientos existentes.
+
+Los Effects pueden utilizarse para comunicar acciones de navegación cuando corresponda.
+
+No cambiar el comportamiento de la navegación durante una refactorización arquitectónica.
+
+---
+
+# 12. TECNOLOGÍAS EXISTENTES
+
+Mantener las tecnologías y servicios que ya utiliza el proyecto.
+
+Revisar su ubicación arquitectónica y conservar su funcionamiento.
+
+Entre ellos:
+
+- Ktor.
+- Koin.
+- Room.
+- Firebase.
+- Firestore.
+- Realtime Database.
+- Remote Config.
+- gRPC.
+- WorkManager.
+- Push Notifications.
+- Kotlin Serialization.
+- Servicios de autenticación.
+- Almacenamiento local.
+- APIs externas.
+
+Reglas:
+
+- No sustituir servicios existentes.
+- No modificar contratos.
+- No cambiar endpoints.
+- No modificar consultas.
+- No cambiar la configuración de autenticación.
+- No modificar las operaciones de persistencia.
+- No modificar las tareas en segundo plano.
+- No modificar los mecanismos de sincronización.
+
+La reorganización debe respetar las características de cada tecnología.
+
+---
+
+# 13. RESTRICCIONES DE FUNCIONAMIENTO
+
+Estas restricciones son obligatorias cuando se realicen tareas de arquitectura o refactorización.
+
+## 13.1. Backend
+
+No modificar:
+
+- Controladores.
+- Endpoints.
+- Servicios.
+- Reglas de negocio.
+- Validaciones.
+- Consultas.
+- Base de datos.
+- Contratos de comunicación.
+- Autenticación.
+- Autorización.
+
+No cambiar el funcionamiento del backend.
+
+## 13.2. Frontend
+
+No modificar:
+
+- Diseño visual.
+- Colores.
+- Tipografías.
+- Dimensiones.
+- Distribuciones.
+- Componentes visuales.
+- Formularios.
+- Interacciones.
+- Animaciones.
+- Navegación funcional.
+- Procesos existentes.
+
+Se permite modificar internamente las pantallas para conectarlas con ViewModel, State, Event, Effect y Design System, siempre que se conserve su apariencia y comportamiento.
+
+## 13.3. Tests
+
+No modificar:
+
+- Tests unitarios.
+- Tests de integración.
+- Tests de UI.
+- Mocks.
+- Fakes.
+- Fixtures.
+- Assertions.
+- Configuraciones de pruebas.
+- Datos de prueba.
+
+No eliminar ni deshabilitar pruebas.
+
+Si un test falla después de una refactorización, corregir la implementación productiva.
+
+Nunca modificar las expectativas del test para ocultar un error.
+
+## 13.4. Gradle y dependencias
+
+No modificar versiones sin autorización.
+
+Los cambios de Gradle deben limitarse a lo estrictamente necesario para integrar correctamente el Design System o mantener la arquitectura.
+
+No realizar actualizaciones generales.
+
+---
+
+# 14. KOTLIN
+
+Seguir las convenciones estándar de Kotlin.
+
+Preferir:
+
+- val sobre var cuando sea posible.
+- data class para modelos de datos.
+- Funciones pequeñas.
+- Nombres descriptivos.
+- Null safety.
+- Coroutines para operaciones suspendidas.
+- Flows para estados y flujos reactivos.
+
+Evitar:
+
+- Código duplicado.
+- Funciones excesivamente grandes.
+- lateinit innecesario.
+- !! cuando pueda evitarse.
+- Comentarios que expliquen código obvio.
+- Acoplamiento entre capas.
+- Dependencias circulares.
+
+No modificar la lógica de las operaciones durante la reorganización.
+
+---
+
+# 15. VALIDACIÓN OBLIGATORIA
+
+Después de cualquier refactorización, comprobar:
+
+## Arquitectura
+
+- [ ] Todas las funcionalidades utilizan Clean Architecture.
+- [ ] Todas las funcionalidades tienen separación Data, Domain y Presentation.
+- [ ] Todas las pantallas utilizan el ViewModel correspondiente.
+- [ ] Los ViewModel utilizan UseCase.
+- [ ] Los UseCase utilizan contratos de Repository.
+- [ ] Los Repository tienen implementaciones en Data.
+- [ ] Los DataSource están correctamente conectados.
+- [ ] Los Mapper funcionan correctamente.
+- [ ] Los DTO conservan sus contratos.
+- [ ] No existen dependencias circulares.
+
+## MVVM-MVI
+
+- [ ] Todos los ViewModel reciben Events.
+- [ ] Los Events ejecutan las operaciones correspondientes.
+- [ ] Los ViewModel actualizan State.
+- [ ] Las pantallas observan State.
+- [ ] Los Effects se emiten correctamente.
+- [ ] Las pantallas consumen los Effects.
+- [ ] Las operaciones asíncronas conservan su funcionamiento.
+- [ ] No existe lógica de acceso a datos en las Composable.
+- [ ] No existen llamadas HTTP directas desde las pantallas.
+- [ ] No existen pantallas que mantengan un patrón diferente sin justificación.
+
+## Design System
+
+- [ ] Existe un Design System compartido.
+- [ ] Está organizado correctamente.
+- [ ] Los tokens están centralizados.
+- [ ] Los colores están centralizados.
+- [ ] La tipografía está centralizada.
+- [ ] Los espaciados están centralizados.
+- [ ] Las formas están centralizadas.
+- [ ] Los componentes atómicos están organizados.
+- [ ] Los componentes reutilizables utilizan los tokens.
+- [ ] Todas las pantallas utilizan el Design System cuando corresponde.
+- [ ] No existen implementaciones duplicadas de componentes compartidos.
+- [ ] La interfaz conserva su apariencia original.
+- [ ] El módulo se publica correctamente en Maven Local.
+- [ ] El proyecto consumidor resuelve correctamente la dependencia.
+
+## Funcionamiento
+
+- [ ] Todas las funcionalidades siguen funcionando.
+- [ ] Los formularios siguen funcionando.
+- [ ] Las operaciones CRUD siguen funcionando.
+- [ ] La comunicación con el backend sigue funcionando.
+- [ ] La autenticación sigue funcionando.
+- [ ] Las fuentes de datos siguen funcionando.
+- [ ] La persistencia local sigue funcionando.
+- [ ] Las integraciones externas siguen funcionando.
+- [ ] La navegación sigue funcionando.
+- [ ] Koin resuelve todas las dependencias.
+
+## Integridad del proyecto
+
+- [ ] El proyecto compila.
+- [ ] Los módulos Gradle compilan.
+- [ ] No existen imports rotos.
+- [ ] No existen referencias inválidas.
+- [ ] No existen dependencias duplicadas.
+- [ ] Los tests existentes pasan sin modificaciones.
+- [ ] No se han introducido cambios funcionales.
+
+---
+
+# 16. DOCUMENTACIÓN DE CAMBIOS
+
+Cuando se complete una refactorización importante, generar un informe que incluya:
+
+1. Arquitectura anterior.
+2. Arquitectura implementada.
+3. Estructura de carpetas.
+4. Funcionalidades revisadas.
+5. Pantallas adaptadas.
+6. ViewModels implementados.
+7. States implementados.
+8. Events implementados.
+9. Effects implementados.
+10. UseCase creados o reorganizados.
+11. Repository reorganizados.
+12. DataSource y Services reorganizados.
+13. Módulos de Koin modificados.
+14. Navegación adaptada.
+15. Design System creado o reorganizado.
+16. Tokens implementados.
+17. Componentes compartidos.
+18. Integración Maven Local.
+19. Archivos creados.
+20. Archivos modificados.
+21. Archivos movidos.
+22. Validaciones ejecutadas.
+23. Resultados de compilación.
+24. Resultados de tests.
+25. Problemas encontrados y soluciones.
+
+No afirmar que una validación fue exitosa si no se ejecutó realmente.
+
+---
+
+# 17. REGLAS PARA NUEVAS FUNCIONALIDADES
+
+Toda funcionalidad nueva debe respetar obligatoriamente la arquitectura establecida.
+
+Antes de implementar una funcionalidad:
+
+1. Buscar una funcionalidad equivalente.
+2. Utilizarla como referencia.
+3. Mantener la estructura de carpetas.
+4. Mantener el patrón DataSource.
+5. Mantener el patrón Service/Repository.
+6. Mantener el patrón Model/DTO/Mapper.
+7. Mantener el patrón UseCase.
+8. Mantener el patrón ViewModel.
+9. Implementar State.
+10. Implementar Event.
+11. Implementar Effect cuando corresponda.
+12. Mantener el patrón de navegación.
+13. Mantener la inyección de dependencias.
+14. Utilizar el Design System.
+15. Reutilizar componentes existentes.
+
+No introducir patrones nuevos si no son necesarios.
+
+No duplicar componentes que ya existen.
+
+No crear estilos visuales independientes cuando el Design System ya proporciona el componente correspondiente.
+
+---
+
+# 18. PRINCIPIO FINAL DEL PROYECTO
+
+La aplicación debe mantener una arquitectura uniforme y consistente.
+
+Todas las funcionalidades deben seguir Clean Architecture.
+
+Todas las pantallas deben utilizar MVVM-MVI de manera real.
+
+Todos los componentes visuales compartidos deben utilizar el Design System.
+
+Las responsabilidades deben estar correctamente separadas.
+
+El código debe ser mantenible, escalable, reutilizable y fácil de depurar.
+
+**REGLAS FUNDAMENTALES:**
+
+1. No basta con crear carpetas: conectar realmente Events, States, Effects, ViewModels y UseCases.
+2. La lógica se traslada, no se reinventa.
+3. La uniformidad arquitectónica es obligatoria en todas las pantallas y funcionalidades.
+4. El Design System debe existir como biblioteca compartida y estar integrado en toda la aplicación.
+5. La UI debe conservar su apariencia y comportamiento.
+6. El backend debe conservar su funcionamiento.
+7. Los tests deben permanecer intactos.
+8. No introducir dependencias innecesarias ni actualizar versiones sin autorización.
+
+**EL OBJETIVO ES TENER UNA APLICACIÓN CON CLEAN ARCHITECTURE + MVVM-MVI + DESIGN SYSTEM REALMENTE IMPLEMENTADOS, SIN ALTERAR SU FUNCIONAMIENTO ORIGINAL.**

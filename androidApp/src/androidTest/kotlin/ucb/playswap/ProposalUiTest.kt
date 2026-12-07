@@ -22,7 +22,7 @@ class ProposalUiTest {
             override suspend fun copies(mine: Boolean, query: String, console: String?) = listOf(Copy(11, 1, "A", "Game A", "PS5"))
             override suspend fun comparison(id: Long) = Comparison(Copy(id, 2, "B", "Game B", "PS5"), emptyList(), emptyList(), 0)
             override suspend fun currentName() = "A"
-            override suspend fun exchanges(tab: String) = emptyList<ExchangeRow>()
+            override suspend fun exchanges(tab: String, counterpartId: Long?) = emptyList<ExchangeRow>()
             override suspend fun reject(id: Long) = Unit
             override suspend fun confirmReturn(id: Long) = Unit
             override suspend fun accept(id: Long) = Unit

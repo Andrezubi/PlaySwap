@@ -8,3 +8,13 @@ interface NotificationRepository {
     suspend fun unreadCount(): Int
     suspend fun markRead(id: Long)
 }
+
+object NotificationFilter {
+    fun unseenUnread(items: List<NotificationItem>, lastNotifiedId: Long, limit: Int = 3): List<NotificationItem> =
+        items.filter { !it.read && it.id > lastNotifiedId }
+            .sortedBy { it.id }
+            .takeLast(limit)
+
+    fun maxId(items: List<NotificationItem>, currentMax: Long): Long =
+        maxOf(currentMax, items.maxOfOrNull { it.id } ?: currentMax)
+}

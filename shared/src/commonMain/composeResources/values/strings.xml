@@ -144,4 +144,13 @@
     <string name="reject">Reject</string>
     <string name="confirm_return">Confirm return</string>
     <string name="awaiting_return">Waiting for the other person to confirm</string>
+    <string name="related_exchanges">Related exchanges</string>
+    <string name="chat_author_preview">%1$s: %2$s</string>
+    <string name="empty_matches">No one is currently offering a game from your wishlist.</string>
+    <string name="match_total">Total match</string>
+    <string name="match_partial">Partial match</string>
+    <string name="choose_theirs">Game you are asking from %1$s</string>
+    <string name="choose_yours">Game you are offering</string>
+    <string name="wishlist_more">+%1$d more</string>
+    <string name="close">Close</string>
 </resources>

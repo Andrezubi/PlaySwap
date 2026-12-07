@@ -62,6 +62,7 @@ kotlin {
             implementation(libs.ktor.client.darwin)
         }
         commonMain.dependencies {
+            implementation("edu.ucb.ds:shared:1.0.0-SNAPSHOT")
             implementation("androidx.datastore:datastore-preferences:1.1.7")
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)

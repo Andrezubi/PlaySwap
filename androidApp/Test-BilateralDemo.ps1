@@ -3,8 +3,8 @@
 param(
     [Parameter(Mandatory)][string]$MateoDevice,
     [Parameter(Mandatory)][string]$SofiaDevice,
-    [string[]]$Step = @('install','loginMateo','loginSofia','newProposal','reject','checkRejected',
-        'newProposal','staleAndAccept','sendFromSofia','previewMateo','readBell','confirmFirst',
+    [string[]]$Step = @('install','loginMateo','loginSofia','swipeTabs','newProposal','firstThread','reject','checkRejected',
+        'newProposal','sameThread','staleAndAccept','sendFromSofia','previewMateo','readBell','confirmFirst',
         'waiting','confirmSecond','completedMateo','completedSofia','visualAndBack','visualSofia')
 )
 $ErrorActionPreference = 'Stop'

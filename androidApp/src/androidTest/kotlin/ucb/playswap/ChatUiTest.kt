@@ -43,6 +43,7 @@ class ChatUiTest {
     }
     @Test fun failedSendPreservesDraftForRetry() {
         show(true)
+        compose.waitUntil(5000) { compose.onAllNodesWithTag("chat.error").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("chat.error").assertIsDisplayed()
         compose.onNodeWithTag("chat.draft").assertTextContains("Hola desde UI")
         compose.onNodeWithTag("chat.send").assertIsEnabled()

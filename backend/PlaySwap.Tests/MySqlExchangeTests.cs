@@ -77,6 +77,13 @@ public class MySqlExchangeTests
         var target = Assert.Single((await service.Copies(1, "others", "Game B", 1, 20)).Items);
         Assert.Equal(target.Id, (await service.Comparison(1, target.Id)).Target.Id);
         var proposal = new Proposal(target.OwnerId, [1], [target.Id], null, null, null);
+        var directIds = await Task.WhenAll(Enumerable.Range(0, 4).Select(async i => {
+            await using var context = new SwapDb(options);
+            var direct = await new ChatService(context).Direct(i % 2 == 0 ? 1u : 2u, i % 2 == 0 ? 2u : 1u);
+            Assert.Null(direct.ExchangeId);
+            return direct.Id;
+        }));
+        Assert.Single(directIds.Distinct());
         var a = await service.Propose(1, proposal);
         var b = await service.Propose(1, proposal);
         async Task<int> Accept(uint id)
@@ -93,7 +100,7 @@ public class MySqlExchangeTests
         Assert.Empty((await reader.List(3, "active", 1, 20)).Items);
         Assert.Single((await reader.List(2, "pending", 1, 20)).Items);
         Assert.Equal(2, await fresh.Set<GameCopy>().CountAsync(c => c.ListingStatus == "Reserved"));
-        Assert.Equal(2, await fresh.Set<Conversation>().CountAsync());
+        Assert.Equal(1, await fresh.Set<Conversation>().CountAsync());
         Assert.Equal(1, await fresh.Set<Notification>().CountAsync(n => n.Type == "ExchangeAccepted"));
 
         // Exercise the inbox routes with real participants against the same committed exchange.
@@ -181,6 +188,15 @@ public class MySqlExchangeTests
         await db.Database.ExecuteSqlRawAsync("INSERT INTO GameCopy (Id,UserId,GameId,ConsoleId) VALUES (3,1,1,1)");
         using var request = await proposer.PostAsJsonAsync("/exchanges", proposal with { OfferedCopyIds = [1,3] });
         var next = (await request.Content.ReadFromJsonAsync<CreatedExchange>())!.Id;
+        var inbox = await proposer.GetFromJsonAsync<Page<ConversationDto>>("/conversations");
+        Assert.Equal(1, inbox!.TotalCount);
+        var pair = Assert.Single(inbox.Items);
+        Assert.Equal("reply", pair.LastMessage);
+        Assert.Equal(pair.Id, Assert.Single((await proposer.GetFromJsonAsync<Page<ConversationDto>>($"/conversations?exchangeId={next}"))!.Items).Id);
+        Assert.Equal(2, await db.Set<Conversation>().CountAsync()); // canonical + legacy fixture
+        var history = await receiver.GetFromJsonAsync<Page<ExchangeDto>>("/exchanges?tab=history&counterpartId=1");
+        Assert.Equal(2, history!.TotalCount);
+        Assert.Empty((await receiver.GetFromJsonAsync<Page<ExchangeDto>>("/exchanges?tab=history&counterpartId=3"))!.Items);
         await Post(receiver, next, "accept");
         await Post(receiver, next, "confirm-return");
         await Post(proposer, active, "confirm-return");
@@ -207,7 +223,7 @@ public class MySqlExchangeTests
             return item.Id;
         }));
         var id = Assert.Single(ids.Distinct());
-        Assert.NotEqual(linked.Id, id);
+        Assert.Equal(linked.Id, id);
         Assert.Equal(1, await db.Set<Conversation>().CountAsync(c => c.ExchangeId == null));
         using var reopened = await receiver.PostAsJsonAsync("/conversations/direct", new DirectConversationRequest(1));
         Assert.Equal(id, (await reopened.Content.ReadFromJsonAsync<ConversationDto>())!.Id);
@@ -226,6 +242,17 @@ public class MySqlExchangeTests
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
             sent.Add((await response.Content.ReadFromJsonAsync<MessageDto>())!);
         }
+        // Simulate records from an earlier APK: keep the linked row, message ID and notification reference.
+        var legacy = new Conversation { Participant1UserId = 2, Participant2UserId = 1, ExchangeId = exchangeId };
+        db.Add(legacy);
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE Message SET ConversationId = {legacy.Id} WHERE Id = {sent[0].Id}");
+        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE Notification SET ReferenceId = {legacy.Id} WHERE UserId = 2 AND Type = 'NewMessage' ORDER BY Id LIMIT 1");
+        var alias = await receiver.GetFromJsonAsync<ConversationDto>($"/conversations/{legacy.Id}");
+        Assert.Equal(id, alias!.Id);
+        var pairs = await receiver.GetFromJsonAsync<Page<ConversationDto>>("/conversations?pageSize=1");
+        Assert.Equal(1, pairs!.TotalCount);
+        Assert.Single(pairs.Items);
         Assert.Equal("message 0", sent[0].Content);
         Assert.True(sent[0].IsMine);
         Assert.Equal(DateTimeKind.Utc, sent[0].SentAt.Kind);
@@ -237,9 +264,10 @@ public class MySqlExchangeTests
         Assert.All(page.Items, m => Assert.False(m.IsMine));
         var older = (await receiver.GetFromJsonAsync<MessagePage>($"/conversations/{id}/messages?limit=50&beforeMessageId={page.Items.Last().Id}"))!;
         Assert.Equal(5, older.Items.Count);
+        Assert.All(older.Items, message => Assert.Equal(id, message.ConversationId));
         Assert.False(older.HasMore);
         Assert.Empty(page.Items.Select(m => m.Id).Intersect(older.Items.Select(m => m.Id)));
-        using var partialRead = await receiver.PostAsJsonAsync($"/conversations/{id}/read", new ReadConversationRequest(sent[49].Id));
+        using var partialRead = await receiver.PostAsJsonAsync($"/conversations/{legacy.Id}/read", new ReadConversationRequest(sent[49].Id));
         Assert.Equal(HttpStatusCode.NoContent, partialRead.StatusCode);
         Assert.Equal(5, (await receiver.GetFromJsonAsync<ConversationDto>($"/conversations/{id}"))!.UnreadCount);
         using var ownRead = await proposer.PostAsJsonAsync($"/conversations/{id}/read", new ReadConversationRequest(sent.Last().Id));
@@ -247,10 +275,10 @@ public class MySqlExchangeTests
         using var finalRead = await receiver.PostAsJsonAsync($"/conversations/{id}/read", new ReadConversationRequest(sent.Last().Id));
         Assert.Equal(0, (await receiver.GetFromJsonAsync<ConversationDto>($"/conversations/{id}"))!.UnreadCount);
         Assert.All((await Inbox(receiver)).Where(n => n.Type == "NewMessage"), n => Assert.True(n.IsRead));
-        using var reply = await receiver.PostAsJsonAsync($"/conversations/{id}/messages", new SendMessageRequest("reply"));
+        using var reply = await receiver.PostAsJsonAsync($"/conversations/{legacy.Id}/messages", new SendMessageRequest("reply"));
         Assert.Equal(HttpStatusCode.Created, reply.StatusCode);
         var ownPreview = (await receiver.GetFromJsonAsync<Page<ConversationDto>>("/conversations"))!.Items.Single(c => c.Id == id);
-        Assert.Empty(ownPreview.MyTitles);
+        Assert.Equal(new[] { "Game B" }, ownPreview.MyTitles);
         Assert.Equal("reply", ownPreview.LastMessage);
         Assert.True(ownPreview.LastMessageIsMine);
         var incoming = (await proposer.GetFromJsonAsync<ConversationDto>($"/conversations/{id}"))!;

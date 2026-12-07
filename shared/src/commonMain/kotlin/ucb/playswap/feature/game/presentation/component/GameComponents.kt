@@ -14,14 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,48 +30,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import edu.ucb.ds.components.buttons.PrimaryTonalButton
+import edu.ucb.ds.components.cards.PrimaryCard
+import edu.ucb.ds.components.surfaces.PrimaryBadge
+import edu.ucb.ds.icons.AddIcon
+import edu.ucb.ds.icons.CheckIcon
+import edu.ucb.ds.icons.CloseIcon
+import edu.ucb.ds.icons.GamePadIcon
+import edu.ucb.ds.theme.PlaySwapDsTheme
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
-import playswap.shared.generated.resources.Res
-import playswap.shared.generated.resources.add_button
-import playswap.shared.generated.resources.added_badge
-import playswap.shared.generated.resources.condition_excellent
-import playswap.shared.generated.resources.condition_fair
-import playswap.shared.generated.resources.condition_good
-import playswap.shared.generated.resources.condition_poor
-import playswap.shared.generated.resources.cyberpunk
-import playswap.shared.generated.resources.demons_souls
-import playswap.shared.generated.resources.elden_ring
-import playswap.shared.generated.resources.ghost_tsushima
-import playswap.shared.generated.resources.god_of_war
-import playswap.shared.generated.resources.hogwarts_legacy
-import playswap.shared.generated.resources.mario_odyssey
-import playswap.shared.generated.resources.remove_item
-import playswap.shared.generated.resources.spiderman2
-import playswap.shared.generated.resources.status_reserved
-import playswap.shared.generated.resources.tlou2
-import playswap.shared.generated.resources.zelda_totk
-import ucb.playswap.core.theme.AddIcon
-import ucb.playswap.core.theme.CheckIcon
-import ucb.playswap.core.theme.CloseIcon
-import ucb.playswap.core.theme.GamePadIcon
+import playswap.shared.generated.resources.*
 import ucb.playswap.feature.game.domain.model.CatalogGame
 import ucb.playswap.feature.game.domain.model.GameCondition
-import ucb.playswap.feature.game.domain.repository.GameImageRepository
+import ucb.playswap.feature.game.domain.usecase.ResolveGameCoverUseCase
 
 @Composable
 fun GameCoverImage(
     title: String,
     pictureKey: String?,
     modifier: Modifier = Modifier,
-    imageRepository: GameImageRepository = koinInject()
+    resolveGameCover: ResolveGameCoverUseCase = koinInject()
 ) {
     val remoteBitmap by produceState<ImageBitmap?>(initialValue = null, pictureKey, title) {
         value = runCatching {
-            imageRepository.resolveImageBytes(pictureKey, title)?.decodeToImageBitmap()
+            resolveGameCover(pictureKey, title)?.decodeToImageBitmap()
         }.getOrNull()
     }
 
@@ -99,12 +79,12 @@ fun GameCoverImage(
             )
         } else {
             Box(
-                modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+                modifier = modifier.background(PlaySwapDsTheme.colors.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
                 GamePadIcon(
                     modifier = Modifier.size(36.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = PlaySwapDsTheme.colors.onSurfaceVariant
                 )
             }
         }
@@ -155,17 +135,15 @@ fun GameLibraryCard(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+    val colors = PlaySwapDsTheme.colors
+    val shapes = PlaySwapDsTheme.shapes
+    PrimaryCard(modifier = modifier) {
+        Column(modifier = Modifier.padding(PlaySwapDsTheme.spacing.cardInner)) {
             Box(modifier = Modifier.fillMaxWidth().height(150.dp)) {
                 GameCoverImage(
                     title = title,
                     pictureKey = pictureKey,
-                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                    modifier = Modifier.fillMaxSize().clip(shapes.input)
                 )
                 if (canRemove) {
                     IconButton(
@@ -176,18 +154,18 @@ fun GameLibraryCard(
                             .padding(6.dp)
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
+                            .background(colors.surface.copy(alpha = 0.85f))
                     ) {
                         if (removing) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(14.dp),
                                 strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.secondary
+                                color = colors.secondary
                             )
                         } else {
                             CloseIcon(
                                 modifier = Modifier.size(14.dp),
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = colors.onSurface
                             )
                         }
                     }
@@ -198,7 +176,7 @@ fun GameLibraryCard(
                 text = title,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = colors.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -208,35 +186,19 @@ fun GameLibraryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (badgeText.isNotBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
-                    ) {
-                        Text(
-                            text = badgeText,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    PrimaryBadge(
+                        text = badgeText,
+                        containerColor = colors.surfaceVariant,
+                        contentColor = colors.secondary
+                    )
                 }
                 if (!secondaryBadgeText.isNullOrBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                    ) {
-                        Text(
-                            text = secondaryBadgeText,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1
-                        )
-                    }
+                    PrimaryBadge(
+                        text = secondaryBadgeText,
+                        containerColor = colors.primaryContainer.copy(alpha = 0.5f),
+                        contentColor = colors.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }
@@ -251,27 +213,26 @@ fun CatalogGameRow(
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
+    val colors = PlaySwapDsTheme.colors
+    val spacing = PlaySwapDsTheme.spacing
+    val shapes = PlaySwapDsTheme.shapes
+    PrimaryCard(modifier = modifier) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier.fillMaxWidth().padding(spacing.cardInner),
             verticalAlignment = Alignment.CenterVertically
         ) {
             GameCoverImage(
                 title = game.name,
                 pictureKey = game.picture,
-                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp))
+                modifier = Modifier.size(56.dp).clip(shapes.tab)
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(spacing.cardInner))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = game.name,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -279,51 +240,43 @@ fun CatalogGameRow(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = pub,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = PlaySwapDsTheme.typography.label,
+                        color = colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(spacing.medium))
             if (alreadyAdded) {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
+                    shape = shapes.cardLarge,
+                    color = colors.secondary.copy(alpha = 0.16f)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = spacing.cardInner, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(spacing.small)
                     ) {
-                        CheckIcon(
-                            modifier = Modifier.size(14.dp),
-                            color = MaterialTheme.colorScheme.secondary
-                        )
+                        CheckIcon(modifier = Modifier.size(14.dp), color = colors.secondary)
                         Text(
                             text = stringResource(Res.string.added_badge),
-                            fontSize = 12.sp,
+                            style = PlaySwapDsTheme.typography.label,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary
+                            color = colors.secondary
                         )
                     }
                 }
             } else {
-                FilledTonalButton(
+                PrimaryTonalButton(
                     onClick = onAddClick,
-                    enabled = !submitting,
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.secondary,
-                        contentColor = MaterialTheme.colorScheme.onSecondary
-                    )
+                    enabled = !submitting
                 ) {
-                    AddIcon(modifier = Modifier.size(16.dp), color = MaterialTheme.colorScheme.onSecondary)
-                    Spacer(modifier = Modifier.width(4.dp))
+                    AddIcon(modifier = Modifier.size(16.dp), color = colors.onSecondary)
+                    Spacer(modifier = Modifier.width(spacing.small))
                     Text(
                         text = stringResource(Res.string.add_button),
-                        fontSize = 12.sp,
+                        style = PlaySwapDsTheme.typography.label,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -334,8 +287,8 @@ fun CatalogGameRow(
 
 @Composable
 fun conditionLabel(condition: GameCondition): String = when (condition) {
-    GameCondition.Excellent -> stringResource(playswap.shared.generated.resources.Res.string.condition_excellent)
-    GameCondition.Good -> stringResource(playswap.shared.generated.resources.Res.string.condition_good)
-    GameCondition.Fair -> stringResource(playswap.shared.generated.resources.Res.string.condition_fair)
-    GameCondition.Poor -> stringResource(playswap.shared.generated.resources.Res.string.condition_poor)
+    GameCondition.Excellent -> stringResource(Res.string.condition_excellent)
+    GameCondition.Good -> stringResource(Res.string.condition_good)
+    GameCondition.Fair -> stringResource(Res.string.condition_fair)
+    GameCondition.Poor -> stringResource(Res.string.condition_poor)
 }

@@ -135,7 +135,7 @@ Con la API y MySQL iniciados según las instrucciones anteriores:
 3. Iniciar sesión como Sofía. En **Intercambios → Conversaciones** se encuentra el mensaje pendiente. La campana también abre la conversación al tocar una notificación de mensaje.
 4. Responder y volver a Mateo. Mientras el chat está visible consulta la API cada 5 segundos por defecto (Remote Config admite 3–60). Al salir o poner la app en segundo plano se detiene ese sondeo.
 5. **Cargar mensajes anteriores** recorre el historial. Reiniciar la app y reabrir la conversación verifica los datos persistidos en MySQL.
-6. Cada tarjeta de intercambio permite abrir su propia conversación vinculada. La conversación directa y la del intercambio son independientes.
+6. Cada tarjeta de intercambio abre el chat compartido por esa pareja. Una nueva propuesta, incluso después de un rechazo, reutiliza los mensajes previos. Desde el chat, **Intercambios** muestra las propuestas de esas dos cuentas en Pendientes, Activos e Historial.
 
 Las pruebas nuevas están en `ChatViewModelTest.kt`, `ChatRepositoryTest.kt`, `ChatRulesTests.cs`, `ChatUiTest.kt` y en el recorrido MySQL/JWT de `MySqlExchangeTests.cs`. La integración incluye ocho solicitudes simultáneas del mismo par, 55 mensajes paginados, lectura parcial/completa, notificaciones, respuesta del receptor y un tercer usuario que recibe 404.
 
@@ -212,3 +212,7 @@ Con una base de demo nueva y dos dispositivos de prueba con navegación por gest
 ```
 
 La primera propuesta se rechaza y aparece en ambos historiales. En la segunda, Mateo mantiene abierto otro formulario mientras Sofía acepta. Ese envío muestra el error de disponibilidad. Sofía envía un mensaje y ambas sesiones comprueban títulos y vista previa. Mateo confirma primero, reabre la app y repite la solicitud autenticada de confirmación. Sofía confirma después. Las dos sesiones verifican Historial y vuelven a encontrar la copia de la otra persona en Buscar.
+
+En Inicio, Buscar, Mis juegos, Intercambios y Chats, deslizar hacia la izquierda avanza a la siguiente pestaña y hacia la derecha vuelve a la anterior. El borde del sistema sigue disponible para Atrás. Los filtros horizontales y el campo de búsqueda mantienen sus gestos. Perfil se abre desde la barra. El recorrido bilateral también verifica la posición de scroll, la búsqueda al volver, una sola fila tras la segunda propuesta y el acceso desde ese chat a los intercambios relacionados.
+
+Para probar el push real cuando el backend tenga credenciales y Firestore esté habilitado, conectar el Samsung por ADB y configurar el puente con `adb -s <serial-samsung> reverse tcp:5080 tcp:5080`. Iniciar sesión en el Samsung como Mateo, pasar la app al fondo con Inicio y enviar un mensaje desde Sofía en el emulador. Registrar primero si aparece en la barra antes de abrir la bandeja. Registrar aparte si se oye con el canal PlaySwap habilitado, volumen de notificaciones audible y el modo No molestar del Samsung anotado.

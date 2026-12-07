@@ -96,7 +96,70 @@ class LiveExchangeUiTest {
         tag("nav.5").performClick()
         val games = if (sofia) "Elden Ring ↔ God of War Ragnarok" else "God of War Ragnarok ↔ Elden Ring"
         awaitNode(hasText(games)).assertExists()
-        label(if (own) "You: Hola Mateo" else "Hola Mateo", if (own) "Tú: Hola Mateo" else "Hola Mateo").assertExists()
+        label(if (own) "You: Hola Mateo" else "Sofía Valenzuela: Hola Mateo", if (own) "Tú: Hola Mateo" else "Sofía Valenzuela: Hola Mateo").assertExists()
+    }
+
+    private fun swipeTab(right: Boolean, expected: Int) {
+        ui.waitForIdle()
+        tag("tab.body").performTouchInput {
+            val start = percentOffset(if (right) 0.22f else 0.78f, 0.5f)
+            val end = percentOffset(if (right) 0.78f else 0.22f, 0.5f)
+            swipe(start, end, 260)
+        }
+        awaitNode(hasTestTag("nav.$expected") and isSelected())
+        ui.waitForIdle()
+    }
+
+    private fun checkTabGestures() {
+        tag("home.inbox")
+        val library = org.koin.core.context.GlobalContext.get()
+            .get<ucb.playswap.feature.game.domain.repository.GameLibraryRepository>()
+        val extraCopies = mutableListOf<Long>()
+        try {
+            // This opt-in test runs on the disposable seed. Fill the grid enough to actually scroll.
+            kotlinx.coroutines.runBlocking {
+                val owned = library.ownedCopies().first()
+                repeat(10) { extraCopies += library.addOwnedCopy(owned.gameId, owned.consoleId, owned.condition).id }
+            }
+            swipeTab(right = true, expected = 0)
+            swipeTab(right = false, expected = 1)
+            swipeTab(right = true, expected = 0)
+            swipeTab(right = false, expected = 1)
+            val field = awaitNode(hasSetTextAction())
+            awaitNode(hasText("PS5")).performTouchInput { swipeLeft() }
+            tag("nav.1").assertIsSelected()
+            field.performTextInput("Elden")
+            field.performTouchInput { swipeRight() }
+            tag("nav.1").assertIsSelected()
+            // Hide the keyboard without invoking app navigation.
+            val keyboard = ui.activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+            ui.runOnUiThread { keyboard.hideSoftInputFromWindow(ui.activity.window.decorView.windowToken, 0) }
+            swipeTab(right = false, expected = 2)
+            val grid = awaitNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))
+            grid.performTouchInput { swipeUp() }
+            val range = androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
+            ui.waitUntil(5000) { grid.fetchSemanticsNode().config[range].value() > 0f }
+            ui.waitForIdle()
+            val position = grid.fetchSemanticsNode().config[range].value()
+            swipeTab(right = false, expected = 3)
+            click("History", "Historial")
+            swipeTab(right = false, expected = 5)
+            swipeTab(right = false, expected = 5)
+            swipeTab(right = true, expected = 3)
+            (label("History", "Historial")).assertIsSelected()
+            swipeTab(right = true, expected = 2)
+            val restored = awaitNode(SemanticsMatcher.keyIsDefined(range))
+            check(kotlin.math.abs(restored.fetchSemanticsNode().config[range].value() - position) < 2f)
+            swipeTab(right = true, expected = 1)
+            awaitNode(hasSetTextAction()).assertTextContains("Elden")
+            swipeTab(right = true, expected = 0)
+            tag("nav.5").performClick()
+            tag("nav.5").assertIsSelected()
+            ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+            tag("nav.0").assertIsSelected()
+        } finally {
+            kotlinx.coroutines.runBlocking { extraCopies.forEach { library.removeOwnedCopy(it) } }
+        }
     }
 
     private fun active() {
@@ -165,7 +228,7 @@ class LiveExchangeUiTest {
                 history("Completed", "Completado")
                 capture("bilateral-history")
                 tag("nav.5").performClick()
-                awaitNode(hasText("Hola Mateo"))
+                awaitNode(hasText("Sofía Valenzuela: Hola Mateo"))
                 capture("bilateral-chats")
                 val display = ui.activity.resources.displayMetrics
                 val y = display.heightPixels / 2
@@ -176,6 +239,29 @@ class LiveExchangeUiTest {
                 label("History", "Historial").assertIsDisplayed()
             }
             "loginMateo", "loginSofia" -> enterAccount(step == "loginSofia")
+            "swipeTabs" -> checkTabGestures()
+            "firstThread" -> {
+                tag("nav.3").performClick()
+                click("Send message", "Enviar mensaje")
+                tag("chat.draft").performTextInput("Primer intercambio")
+                awaitNode(hasTestTag("chat.send") and isEnabled()).performClick()
+                awaitNode(hasText("Primer intercambio") and hasAnyAncestor(hasTestTag("chat.messages")))
+            }
+            "sameThread" -> {
+                tag("nav.5").performClick()
+                val peer = hasText("Sofía Valenzuela")
+                awaitNode(peer)
+                ui.onAllNodes(peer).assertCountEquals(1)
+                val preview = label("You: Primer intercambio", "Tú: Primer intercambio")
+                preview.performClick()
+                awaitNode(hasText("Primer intercambio") and hasAnyAncestor(hasTestTag("chat.messages")))
+                tag("chat.related").performClick()
+                label("Related exchanges", "Intercambios relacionados")
+                label("Elden Ring", "Elden Ring")
+                history("Rejected", "Rechazada")
+                ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+                tag("chat.draft").assertIsDisplayed()
+            }
             "newProposal" -> {
                 openForm()
                 tag("proposal.submit").performClick()

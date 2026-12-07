@@ -144,4 +144,13 @@
     <string name="reject">Rechazar</string>
     <string name="confirm_return">Confirmar devolución</string>
     <string name="awaiting_return">Esperando confirmación de la otra persona</string>
+    <string name="related_exchanges">Intercambios relacionados</string>
+    <string name="chat_author_preview">%1$s: %2$s</string>
+    <string name="empty_matches">Nadie está ofreciendo un juego de tu lista de deseos por ahora.</string>
+    <string name="match_total">Coincidencia total</string>
+    <string name="match_partial">Coincidencia parcial</string>
+    <string name="choose_theirs">Juego que pides a %1$s</string>
+    <string name="choose_yours">Juego que ofreces</string>
+    <string name="wishlist_more">+%1$d más</string>
+    <string name="close">Cerrar</string>
 </resources>

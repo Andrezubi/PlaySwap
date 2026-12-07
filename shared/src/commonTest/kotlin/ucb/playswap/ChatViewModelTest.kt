@@ -8,6 +8,7 @@ import ucb.playswap.core.network.*
 import ucb.playswap.feature.chat.domain.model.*
 import ucb.playswap.feature.chat.domain.repository.ChatRepository
 import ucb.playswap.feature.chat.presentation.viewmodel.ChatViewModel
+import ucb.playswap.feature.chat.presentation.viewmodel.ConversationsViewModel
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelTest {
@@ -69,11 +70,13 @@ class ChatViewModelTest {
         repo.fail = true
         vm.draft("keep me"); vm.send(); runCurrent()
         assertEquals("keep me", vm.state.value.draft)
-        assertEquals(Failure.Network, vm.state.value.error)
+        advanceTimeBy(5000); runCurrent()
+        assertEquals(Failure.Network, vm.state.value.sendError)
         assertFalse(vm.state.value.sending)
         repo.fail = false
         vm.send(); runCurrent()
         assertEquals("", vm.state.value.draft)
+        assertNull(vm.state.value.sendError)
         assertEquals(2, vm.state.value.messages.size)
         polling.cancel()
     }
@@ -107,6 +110,30 @@ class ChatViewModelTest {
         assertFalse(vm.state.value.hasOlder)
         polling.cancel()
     }
+    @Test fun chatListRefreshKeepsLoadedPagesAndUpdatesLatestAuthor() = runTest(dispatcher) {
+        val base = Repository()
+        var preview = "first"
+        var mine = false
+        val repo = object : ChatRepository by base {
+            override suspend fun conversations(page: Int, exchangeId: Long?) =
+                ConversationPage(listOf(base.conversation.copy(id = page.toLong(), lastMessage = preview, lastMessageIsMine = mine)), 2)
+        }
+        val vm = ConversationsViewModel(repo, CompiledConfig)
+        val observing = backgroundScope.launch(dispatcher) { vm.observe() }
+        runCurrent()
+        vm.load()
+        runCurrent()
+        assertEquals(listOf(1L, 2L), vm.state.value.items.map { it.id })
+        preview = "reply"
+        mine = true
+        advanceTimeBy(5000)
+        runCurrent()
+        assertTrue(vm.state.value.items.all { it.lastMessage == "reply" && it.lastMessageIsMine })
+        assertEquals(2, vm.state.value.items.size)
+        assertFalse(vm.state.value.hasMore)
+        observing.cancel()
+    }
+
     @Test fun whitespaceAndLongMessagesCannotBeSent() {
         assertFalse(ChatRules.valid("  "))
         assertFalse(ChatRules.valid("x".repeat(4001)))

@@ -14,12 +14,27 @@ import kotlinx.coroutines.launch
 import ucb.playswap.core.network.ApiFailure
 import ucb.playswap.core.network.Failure
 import ucb.playswap.feature.game.domain.repository.GameLibraryRepository
+import ucb.playswap.feature.game.domain.usecase.GetOwnedCopiesUseCase
+import ucb.playswap.feature.game.domain.usecase.GetWishlistUseCase
+import ucb.playswap.feature.game.domain.usecase.RemoveFromWishlistUseCase
+import ucb.playswap.feature.game.domain.usecase.RemoveOwnedCopyUseCase
 import ucb.playswap.feature.game.presentation.state.MyGamesEffect
+import ucb.playswap.feature.game.presentation.state.MyGamesEvent
 import ucb.playswap.feature.game.presentation.state.MyGamesState
 
 class MyGamesViewModel(
-    private val repository: GameLibraryRepository
+    private val getOwnedCopiesUseCase: GetOwnedCopiesUseCase,
+    private val getWishlistUseCase: GetWishlistUseCase,
+    private val removeOwnedCopyUseCase: RemoveOwnedCopyUseCase,
+    private val removeFromWishlistUseCase: RemoveFromWishlistUseCase
 ) : ViewModel() {
+
+    constructor(repository: GameLibraryRepository) : this(
+        GetOwnedCopiesUseCase(repository),
+        GetWishlistUseCase(repository),
+        RemoveOwnedCopyUseCase(repository),
+        RemoveFromWishlistUseCase(repository)
+    )
 
     private val mutableState = MutableStateFlow(MyGamesState())
     val state = mutableState.asStateFlow()
@@ -27,20 +42,38 @@ class MyGamesViewModel(
     private val mutableEffects = MutableSharedFlow<MyGamesEffect>()
     val effects = mutableEffects.asSharedFlow()
 
-    fun selectTab(tab: Int) {
-        if (tab in 0..1) {
-            mutableState.update { it.copy(selectedTab = tab) }
+    fun onEvent(event: MyGamesEvent) {
+        when (event) {
+            MyGamesEvent.OnLoad, MyGamesEvent.OnRetry -> loadInternal()
+            is MyGamesEvent.OnSelectTab -> {
+                if (event.tab in 0..1) {
+                    mutableState.update { it.copy(selectedTab = event.tab) }
+                }
+            }
+            is MyGamesEvent.OnRemoveCopy -> removeCopyInternal(event.copyId)
+            is MyGamesEvent.OnRemoveFromWishlist -> removeFromWishlistInternal(event.gameId)
+            MyGamesEvent.OnAddNewGame -> {
+                val target = if (mutableState.value.selectedTab == 0) "owned" else "wishlist"
+                viewModelScope.launch {
+                    mutableEffects.emit(MyGamesEffect.NavigateToAddGame(target))
+                }
+            }
         }
     }
 
-    fun load() {
+    fun selectTab(tab: Int) = onEvent(MyGamesEvent.OnSelectTab(tab))
+    fun load() = onEvent(MyGamesEvent.OnLoad)
+    fun removeCopy(copyId: Long) = onEvent(MyGamesEvent.OnRemoveCopy(copyId))
+    fun removeFromWishlist(gameId: Long) = onEvent(MyGamesEvent.OnRemoveFromWishlist(gameId))
+
+    private fun loadInternal() {
         if (mutableState.value.busy) return
         mutableState.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
             try {
                 val (copies, wish) = coroutineScope {
-                    val copiesDeferred = async { repository.ownedCopies() }
-                    val wishDeferred = async { repository.wishlist() }
+                    val copiesDeferred = async { getOwnedCopiesUseCase() }
+                    val wishDeferred = async { getWishlistUseCase() }
                     copiesDeferred.await() to wishDeferred.await()
                 }
                 mutableState.update {
@@ -60,13 +93,13 @@ class MyGamesViewModel(
         }
     }
 
-    fun removeCopy(copyId: Long) {
+    private fun removeCopyInternal(copyId: Long) {
         val current = mutableState.value
         if (current.removingCopyId != null) return
         mutableState.update { it.copy(removingCopyId = copyId) }
         viewModelScope.launch {
             try {
-                repository.removeOwnedCopy(copyId)
+                removeOwnedCopyUseCase(copyId)
                 mutableState.update { state ->
                     state.copy(
                         removingCopyId = null,
@@ -83,13 +116,13 @@ class MyGamesViewModel(
         }
     }
 
-    fun removeFromWishlist(gameId: Long) {
+    private fun removeFromWishlistInternal(gameId: Long) {
         val current = mutableState.value
         if (current.removingWishlistGameId != null) return
         mutableState.update { it.copy(removingWishlistGameId = gameId) }
         viewModelScope.launch {
             try {
-                repository.removeFromWishlist(gameId)
+                removeFromWishlistUseCase(gameId)
                 mutableState.update { state ->
                     state.copy(
                         removingWishlistGameId = null,

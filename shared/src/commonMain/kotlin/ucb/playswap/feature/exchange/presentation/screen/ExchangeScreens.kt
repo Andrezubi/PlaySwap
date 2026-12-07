@@ -1,310 +1,478 @@
 package ucb.playswap.feature.exchange.presentation.screen
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.koin.compose.viewmodel.koinViewModel
-import org.jetbrains.compose.resources.stringResource
-import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangeViewModel
-import ucb.playswap.feature.exchange.presentation.component.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import kotlin.time.Clock
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.ui.platform.testTag
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.jetbrains.compose.resources.painterResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import edu.ucb.ds.components.buttons.PrimaryButton
+import edu.ucb.ds.components.buttons.PrimaryOutlinedButton
+import edu.ucb.ds.components.cards.PrimaryCard
+import edu.ucb.ds.components.lists.PrimaryChip
+import edu.ucb.ds.components.lists.PrimarySegmentTab
+import edu.ucb.ds.components.surfaces.PrimaryTopBar
+import edu.ucb.ds.icons.BackIcon
+import edu.ucb.ds.icons.ChatIcon
+import edu.ucb.ds.icons.CheckIcon
+import edu.ucb.ds.icons.RepeatIcon
+import edu.ucb.ds.theme.PlaySwapDsTheme
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 import playswap.shared.generated.resources.*
-import ucb.playswap.core.theme.*
-import ucb.playswap.feature.home.presentation.screen.PlaySwapBottomNav
+import ucb.playswap.feature.exchange.presentation.component.Cover
+import ucb.playswap.feature.exchange.presentation.component.LoadStatus
+import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangeEffect
+import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangeEvent
+import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangeViewModel
+import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangesListEffect
+import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangesListEvent
+import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangesListViewModel
+import ucb.playswap.feature.exchange.presentation.viewmodel.RequestSentEffect
+import ucb.playswap.feature.exchange.presentation.viewmodel.RequestSentEvent
+import ucb.playswap.feature.exchange.presentation.viewmodel.RequestSentViewModel
+import ucb.playswap.navigation.mainTabSwipe
+import kotlin.time.Clock
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RequestFormScreen(
     gameId: String,
     onBack: () -> Unit,
     onSubmitRequest: () -> Unit,
-    viewModel: ExchangeViewModel = koinViewModel()
+    viewModel: ExchangeViewModel = koinViewModel(),
+    initialOfferedId: Long? = null,
+    initialRequestedId: Long? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var custom by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(gameId) {
-        viewModel.loadForm(gameId.toLong())
-        viewModel.refreshParameters()
+    val colors = PlaySwapDsTheme.colors
+    val spacing = PlaySwapDsTheme.spacing
+    val shapes = PlaySwapDsTheme.shapes
+
+    LaunchedEffect(gameId, initialOfferedId, initialRequestedId) {
+        viewModel.onEvent(ExchangeEvent.OnLoadForm(gameId.toLong(), initialOfferedId, initialRequestedId))
+        viewModel.onEvent(ExchangeEvent.OnRefreshParameters)
     }
-    LaunchedEffect(viewModel) { viewModel.confirmation.collect { onSubmitRequest() } }
-    if (custom) {
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                ExchangeEffect.Submitted -> onSubmitRequest()
+            }
+        }
+    }
+
+    if (state.showCustomDatePicker) {
         val picker = rememberDatePickerState()
         val today = Clock.System.now().toEpochMilliseconds() / 86_400_000L
         val days = picker.selectedDateMillis?.let { (it / 86_400_000L - today).toInt() }
-        DatePickerDialog(onDismissRequest = { custom = false }, confirmButton = {
-            TextButton(enabled = days != null && days in 1..state.parameters.maxCustomDuration, onClick = {
-                days?.let(viewModel::duration)
-                custom = false
-            }) { Text(stringResource(Res.string.done)) }
-        }) { DatePicker(picker) }
+        DatePickerDialog(
+            onDismissRequest = { viewModel.onEvent(ExchangeEvent.OnDismissCustomDuration) },
+            confirmButton = {
+                TextButton(
+                    enabled = days != null && days in 1..state.parameters.maxCustomDuration,
+                    onClick = {
+                        days?.let { viewModel.onEvent(ExchangeEvent.OnSelectDuration(it)) }
+                        viewModel.onEvent(ExchangeEvent.OnDismissCustomDuration)
+                    }
+                ) { Text(stringResource(Res.string.done)) }
+            }
+        ) { DatePicker(picker) }
     }
 
     Scaffold(
         topBar = {
-            Box(modifier = Modifier.statusBarsPadding()) {
-                TopAppBar(
-                    title = { Text(stringResource(Res.string.request), color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold) },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            BackIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
-                        }
+            PrimaryTopBar(
+                title = stringResource(Res.string.request),
+                onBack = onBack
+            )
+        },
+        containerColor = colors.background
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .navigationBarsPadding()
+                .padding(spacing.screen)
+        ) {
+            LoadStatus(state) { viewModel.onEvent(ExchangeEvent.OnLoadForm(gameId.toLong())) }
+            Text(stringResource(Res.string.terms, state.target?.ownerName.orEmpty()), style = PlaySwapDsTheme.typography.bodySmall)
+            Spacer(Modifier.height(spacing.xLarge))
+            Text(stringResource(Res.string.recommended), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.medium)) {
+                state.parameters.durationOptions.forEach { days ->
+                    PrimaryChip(
+                        label = stringResource(Res.string.days, days),
+                        selected = state.days == days,
+                        modifier = Modifier.testTag("duration.$days"),
+                        onClick = { viewModel.onEvent(ExchangeEvent.OnSelectDuration(days)) }
+                    )
+                }
+                PrimaryChip(
+                    label = if (state.days in state.parameters.durationOptions) {
+                        stringResource(Res.string.custom)
+                    } else {
+                        stringResource(Res.string.days, state.days)
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                    selected = state.days !in state.parameters.durationOptions,
+                    onClick = { viewModel.onEvent(ExchangeEvent.OnOpenCustomDuration) }
                 )
             }
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).navigationBarsPadding().padding(ScreenPadding)) {
-            LoadStatus(state) { viewModel.loadForm(gameId.toLong()) }
-            Text(stringResource(Res.string.terms, state.target?.ownerName.orEmpty()), fontSize = 13.sp)
-            Spacer(Modifier.height(24.dp))
-            Text(stringResource(Res.string.recommended), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.parameters.durationOptions.forEach { days ->
-                    FilterChip(modifier = Modifier.testTag("duration.$days"), selected = state.days == days, onClick = { viewModel.duration(days) },
-                        label = { Text(stringResource(Res.string.days, days)) })
-                }
-                FilterChip(selected = state.days !in state.parameters.durationOptions, onClick = { custom = true },
-                    label = { Text(if (state.days in state.parameters.durationOptions) stringResource(Res.string.custom)
-                        else stringResource(Res.string.days, state.days)) })
-            }
-            Spacer(Modifier.height(24.dp))
-            Card(modifier = Modifier.fillMaxWidth().weight(1f, fill = false), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                    Text(stringResource(Res.string.games_selected), fontSize = 11.sp)
+            Spacer(Modifier.height(spacing.large))
+            PrimaryCard(
+                modifier = Modifier.weight(1f),
+                shape = shapes.card
+            ) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(spacing.large)) {
                     state.target?.let { target ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Cover(target.title)
-                            Text(target.title, Modifier.padding(8.dp))
+                        Text(
+                            stringResource(Res.string.choose_theirs, target.ownerName),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.primary
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.medium), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            state.theirCopies.forEach { copy ->
+                                PrimaryChip(
+                                    label = copy.title,
+                                    selected = copy.id in state.requested,
+                                    onClick = { viewModel.onEvent(ExchangeEvent.OnSelectRequested(copy.id)) }
+                                )
+                            }
                         }
+                        Spacer(Modifier.height(spacing.large))
                     }
-                    Text(stringResource(Res.string.choose))
-                    state.copies.forEach { copy ->
-                        FilterChip(selected = copy.id in state.offered, onClick = { viewModel.select(copy.id) },
-                            label = { Text(copy.title) })
+                    Text(
+                        stringResource(Res.string.choose_yours),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.secondary
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.medium), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        state.copies.forEach { copy ->
+                            PrimaryChip(
+                                label = copy.title,
+                                selected = copy.id in state.offered,
+                                onClick = { viewModel.onEvent(ExchangeEvent.OnToggleOffered(copy.id)) }
+                            )
+                        }
                     }
                     if (!state.busy && state.copies.isEmpty()) Text(stringResource(Res.string.empty_copies))
                 }
             }
-            Spacer(modifier = Modifier.weight(1f))
-            PlaySwapAction(stringResource(Res.string.submit), viewModel::submit, Modifier.testTag("proposal.submit"),
-                enabled = state.target != null && !state.busy && state.offered.isNotEmpty())
+            Spacer(modifier = Modifier.height(spacing.large))
+            PrimaryButton(
+                label = stringResource(Res.string.submit),
+                onClick = { viewModel.onEvent(ExchangeEvent.OnSubmit) },
+                modifier = Modifier.testTag("proposal.submit"),
+                enabled = state.target != null && !state.busy && state.offered.isNotEmpty() && state.requested.isNotEmpty()
+            )
             Spacer(modifier = Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = onBack,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(26.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Text(stringResource(Res.string.cancel), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-            }
+            PrimaryOutlinedButton(
+                label = stringResource(Res.string.cancel),
+                onClick = onBack
+            )
         }
     }
 }
 
 @Composable
 fun RequestSentScreen(
-    onNavigateHome: () -> Unit
+    onNavigateHome: () -> Unit,
+    viewModel: RequestSentViewModel = koinViewModel()
 ) {
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+    val colors = PlaySwapDsTheme.colors
+    val typography = PlaySwapDsTheme.typography
+    val spacing = PlaySwapDsTheme.spacing
+
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                RequestSentEffect.NavigateHome -> onNavigateHome()
+            }
+        }
+    }
+
+    Scaffold(containerColor = colors.background) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+            modifier = Modifier.fillMaxSize().padding(padding).padding(spacing.xLarge),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                modifier = Modifier.size(100.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)),
+                modifier = Modifier.size(100.dp).clip(CircleShape).background(colors.secondary.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
-                    modifier = Modifier.size(80.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
+                    modifier = Modifier.size(80.dp).clip(CircleShape).background(colors.secondary.copy(alpha = 0.25f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    CheckIcon(modifier = Modifier.size(28.dp), color = MaterialTheme.colorScheme.secondary)
+                    CheckIcon(modifier = Modifier.size(28.dp), color = colors.secondary)
                 }
             }
-            Spacer(modifier = Modifier.height(28.dp))
-            Text(stringResource(Res.string.sent), modifier = Modifier.testTag("proposal.confirmation"), style = ExchangeHeading, color = MaterialTheme.colorScheme.onBackground)
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(spacing.xxLarge))
+            Text(
+                stringResource(Res.string.sent),
+                modifier = Modifier.testTag("proposal.confirmation"),
+                style = typography.heading,
+                color = colors.onBackground
+            )
+            Spacer(modifier = Modifier.height(spacing.cardInner))
             Text(
                 stringResource(Res.string.sent_message),
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                lineHeight = 20.sp
+                style = typography.body,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(48.dp))
-            PlaySwapAction(stringResource(Res.string.home), onNavigateHome)
+            PrimaryButton(
+                label = stringResource(Res.string.home),
+                onClick = { viewModel.onEvent(RequestSentEvent.OnNavigateHome) }
+            )
         }
     }
 }
 
 @Composable
 fun ExchangesListScreen(
-    onBack: () -> Unit,
-    onConversations: () -> Unit = {},
-    onExchangeChat: (Long) -> Unit = {},
-    onNavigateToHome: () -> Unit,
-    onNavigateToSearch: () -> Unit,
-    onNavigateToMyGames: () -> Unit,
-    onNavigateToProfile: () -> Unit,
-    onNavigateToChats: () -> Unit = {}
+    onConversations: () -> Unit,
+    onExchangeChat: (Long) -> Unit,
+    counterpartId: Long? = null,
+    onBack: (() -> Unit)? = null,
+    vm: ExchangesListViewModel = koinViewModel()
 ) {
-    var selectedTab by rememberSaveable { mutableStateOf(0) }
-    val tabs = listOf("pending", "active", "history")
-    val vm = koinViewModel<ExchangeViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
-    androidx.lifecycle.compose.LifecycleResumeEffect(selectedTab) {
-        vm.list(tabs[selectedTab])
+    val colors = PlaySwapDsTheme.colors
+    val typography = PlaySwapDsTheme.typography
+    val spacing = PlaySwapDsTheme.spacing
+    val shapes = PlaySwapDsTheme.shapes
+
+    LaunchedEffect(vm) {
+        vm.effects.collect { effect ->
+            when (effect) {
+                is ExchangesListEffect.NavigateToExchangeChat -> onExchangeChat(effect.exchangeId)
+                ExchangesListEffect.NavigateToConversations -> onConversations()
+                ExchangesListEffect.NavigateBack -> onBack?.invoke()
+            }
+        }
+    }
+
+    LifecycleResumeEffect(counterpartId) {
+        vm.onEvent(ExchangesListEvent.OnResume(counterpartId))
         onPauseOrDispose { }
     }
 
     Scaffold(
         topBar = {
-            Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(20.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.background)
+                    .statusBarsPadding()
+                    .padding(spacing.screen)
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    onBack?.let {
+                        IconButton(onClick = { vm.onEvent(ExchangesListEvent.OnBack) }) {
+                            BackIcon(Modifier.size(20.dp), colors.onSurface)
+                        }
+                    }
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(Res.string.list_title), style = ExchangeHeading, color = MaterialTheme.colorScheme.onBackground)
-                        Text(stringResource(Res.string.list_sub), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            stringResource(if (counterpartId == null) Res.string.list_title else Res.string.related_exchanges),
+                            style = typography.heading,
+                            color = colors.onBackground
+                        )
+                        Text(stringResource(Res.string.list_sub), style = typography.bodySmall, color = colors.onSurfaceVariant)
                     }
                     val chats = stringResource(Res.string.conversations)
-                    IconButton(onClick = onConversations, modifier = Modifier.semantics { contentDescription = chats }) {
-                        ChatIcon(Modifier.size(20.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+                    IconButton(
+                        onClick = { vm.onEvent(ExchangesListEvent.OnOpenConversations) },
+                        modifier = Modifier.semantics { contentDescription = chats }
+                    ) {
+                        ChatIcon(Modifier.size(20.dp), colors.onSurfaceVariant)
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surface).padding(3.dp)) {
-                    TabItem(stringResource(Res.string.pending), selectedTab == 0, !state.changingExchange) { selectedTab = 0 }
-                    TabItem(stringResource(Res.string.active), selectedTab == 1, !state.changingExchange) { selectedTab = 1 }
-                    TabItem(stringResource(Res.string.history), selectedTab == 2, !state.changingExchange) { selectedTab = 2 }
+                Spacer(modifier = Modifier.height(spacing.large))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shapes.input)
+                        .background(colors.surface)
+                        .padding(3.dp)
+                ) {
+                    PrimarySegmentTab(stringResource(Res.string.pending), state.selectedTab == 0, !state.changingExchange) {
+                        vm.onEvent(ExchangesListEvent.OnSelectTab(0, counterpartId))
+                    }
+                    PrimarySegmentTab(stringResource(Res.string.active), state.selectedTab == 1, !state.changingExchange) {
+                        vm.onEvent(ExchangesListEvent.OnSelectTab(1, counterpartId))
+                    }
+                    PrimarySegmentTab(stringResource(Res.string.history), state.selectedTab == 2, !state.changingExchange) {
+                        vm.onEvent(ExchangesListEvent.OnSelectTab(2, counterpartId))
+                    }
                 }
             }
         },
-        bottomBar = {
-            PlaySwapBottomNav(
-                currentTab = 3,
-                onTabSelected = { tab ->
-                    when (tab) {
-                        0 -> onNavigateToHome()
-                        1 -> onNavigateToSearch()
-                        2 -> onNavigateToMyGames()
-                        4 -> onNavigateToProfile()
-
-                        5 -> onNavigateToChats()
-                    }
-                }
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = colors.background
     ) { padding ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = ScreenPadding),
-            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .mainTabSwipe()
+                .padding(horizontal = spacing.screen),
+            verticalArrangement = Arrangement.spacedBy(spacing.large)
+        ) {
             item {
-                LoadStatus(state) { vm.list(tabs[selectedTab]) }
-                if (!state.busy && state.error == null && state.exchanges.isEmpty()) Text(stringResource(Res.string.empty_rows))
+                LoadStatus(state.busy, state.error) { vm.onEvent(ExchangesListEvent.OnRetry(counterpartId)) }
+                if (!state.busy && state.error == null && state.exchanges.isEmpty()) {
+                    Text(stringResource(Res.string.empty_rows))
+                }
             }
             items(state.exchanges, key = { it.id }) { row ->
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                PrimaryCard(
+                    shape = shapes.cardLarge,
+                    border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.45f)),
+                    containerColor = colors.surface
+                ) {
+                    Column(Modifier.padding(spacing.large), verticalArrangement = Arrangement.spacedBy(spacing.cardInner)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
-                                contentAlignment = Alignment.Center) {
-                                Text(row.counterpart.take(1), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Box(
+                                Modifier.size(36.dp).clip(CircleShape).background(colors.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(row.counterpart.take(1), color = colors.onSurfaceVariant)
                             }
                             Spacer(Modifier.width(10.dp))
                             Text(row.counterpart, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            val accent = if (row.status == "Pending") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
-                            Surface(shape = RoundedCornerShape(8.dp), color = accent.copy(alpha = 0.15f)) {
-                                Text(stringResource(when (row.status) {
-                                    "Accepted" -> Res.string.accepted
-                                    "Rejected" -> Res.string.rejected
-                                    "Cancelled" -> Res.string.cancelled
-                                    "Completed" -> Res.string.completed
-                                    else -> Res.string.waiting
-                                }), Modifier.padding(horizontal = 8.dp, vertical = 4.dp), fontSize = 11.sp, color = accent)
+                            val accent = when (row.status) {
+                                "Pending" -> colors.primary
+                                "Rejected" -> colors.error
+                                "Cancelled" -> colors.onSurfaceVariant
+                                else -> colors.secondary
+                            }
+                            Surface(shape = shapes.small, color = accent.copy(alpha = 0.15f)) {
+                                Text(
+                                    stringResource(
+                                        when (row.status) {
+                                            "Accepted" -> Res.string.accepted
+                                            "Rejected" -> Res.string.rejected
+                                            "Cancelled" -> Res.string.cancelled
+                                            "Completed" -> Res.string.completed
+                                            else -> Res.string.waiting
+                                        }
+                                    ),
+                                    Modifier.padding(horizontal = spacing.medium, vertical = spacing.small),
+                                    fontSize = 11.sp,
+                                    color = accent
+                                )
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Column(Modifier.widthIn(max = 80.dp)) {
+                            Column(Modifier.align(Alignment.Top).widthIn(max = 80.dp)) {
                                 row.offered.forEach { title ->
                                     Cover(title, Modifier.size(60.dp, 80.dp))
-                                    Text(title, fontSize = 12.sp)
+                                    Text(title, style = typography.label)
                                 }
                             }
-                            RepeatIcon(Modifier.size(20.dp), MaterialTheme.colorScheme.secondary)
-                            Column(Modifier.widthIn(max = 80.dp)) {
+                            RepeatIcon(Modifier.size(20.dp), colors.secondary)
+                            Column(Modifier.align(Alignment.Top).widthIn(max = 80.dp)) {
                                 row.requested.forEach { title ->
                                     Cover(title, Modifier.size(60.dp, 80.dp))
-                                    Text(title, fontSize = 12.sp)
+                                    Text(title, style = typography.label)
                                 }
                             }
                             row.remainingDays(Clock.System.now())?.let { days ->
-                                Text(if (days < 0) stringResource(Res.string.overdue) else stringResource(Res.string.remaining, days),
-                                    Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    if (days < 0) stringResource(Res.string.overdue) else stringResource(Res.string.remaining, days),
+                                    Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
                         }
-                        TextButton(onClick = { onExchangeChat(row.id) }) { Text(stringResource(Res.string.chat)) }
+                        TextButton(onClick = { vm.onEvent(ExchangesListEvent.OnOpenExchangeChat(row.id)) }) {
+                            Text(stringResource(Res.string.chat))
+                        }
                         if (row.canAccept) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { vm.reject(row.id) }, enabled = !state.busy) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(spacing.medium)) {
+                                OutlinedButton(
+                                    onClick = { vm.onEvent(ExchangesListEvent.OnReject(row.id)) },
+                                    enabled = !state.busy
+                                ) {
                                     Text(stringResource(Res.string.reject))
                                 }
-                                Button(onClick = { vm.accept(row.id) }, enabled = !state.busy) {
+                                Button(
+                                    onClick = { vm.onEvent(ExchangesListEvent.OnAccept(row.id)) },
+                                    enabled = !state.busy
+                                ) {
                                     Text(stringResource(Res.string.accept))
                                 }
                             }
                         }
                         if (row.status == "Accepted") {
-                            if (row.returnConfirmedByMe) Text(stringResource(Res.string.awaiting_return))
-                            else Button(onClick = { vm.confirmReturn(row.id) }, enabled = !state.busy,
-                                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)) {
-                                Text(stringResource(Res.string.confirm_return))
+                            if (row.returnConfirmedByMe) {
+                                Text(stringResource(Res.string.awaiting_return))
+                            } else {
+                                Button(
+                                    onClick = { vm.onEvent(ExchangesListEvent.OnConfirmReturn(row.id)) },
+                                    enabled = !state.busy,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = shapes.input,
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.secondary)
+                                ) {
+                                    Text(stringResource(Res.string.confirm_return))
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun RowScope.TabItem(title: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val accent = MaterialTheme.colorScheme.secondary
-    Surface(selected = selected, enabled = enabled, onClick = onClick, modifier = Modifier.weight(1f),
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) accent.copy(alpha = 0.12f) else Color.Transparent,
-        border = if (selected) BorderStroke(1.dp, accent) else null) {
-        Box(Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-            Text(title, fontWeight = FontWeight.Bold, color = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }
     }
 }

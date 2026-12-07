@@ -16,9 +16,10 @@ public sealed class CopyDto
     public required string OwnerName { get; init; }
     public required string Title { get; init; }
     public required string Console { get; init; }
+    public string? MatchType { get; init; }
 }
 public record ProfileDto(string Name, decimal Rating, int ReviewCount, int Available, int Wished, int Completed, string[] Consoles);
-public record ComparisonDto(CopyDto Target, string[] OwnWishlist, string[] TheirWishlist, int Compatibility);
+public record ComparisonDto(CopyDto Target, CopyDto[] TheirCopies, string[] OwnWishlist, string[] TheirWishlist, int Compatibility);
 public record ExchangeDto(uint Id, string Status, uint ProposerUserId, uint ReceiverUserId, string Counterpart,
     string[] OfferedTitles, string[] RequestedTitles, DateTime? StartDate, DateTime? DueDate, bool CanAccept, bool ReturnConfirmedByMe);
 public record Page<T>(IReadOnlyList<T> Items, [property: System.Text.Json.Serialization.JsonPropertyName("page")] int PageNumber, int PageSize, int TotalCount);
@@ -31,5 +32,5 @@ public interface IExchangeService
     Task Reject(uint actor, uint id);
     Task ConfirmReturn(uint actor, uint id);
     Task Accept(uint actor, uint id);
-    Task<Page<ExchangeDto>> List(uint actor, string tab, int page, int size);
+    Task<Page<ExchangeDto>> List(uint actor, string tab, int page, int size, uint? counterpartId = null);
 }

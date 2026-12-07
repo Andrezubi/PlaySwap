@@ -100,10 +100,10 @@ proposed (no counter-offers). Both nullable in the DB; if both are present, `Due
   self-review. After creating a review, `User.Rating = ROUND(AVG(Rating), 2)` over reviews received, in the same
   transaction.
 - **Chat:**
-  - An exchange-linked conversation is created together with the proposal (`ExchangeId` set).
-  - "Enviar mensaje" from a profile finds-or-creates a direct conversation between the pair with
-    `ExchangeId = NULL`. The DB has no unique constraint on the pair, so the application prevents duplicates
-    (locking/retry-safe).
+  - Each pair shares one conversation across direct messages and every proposal in either direction. The first
+    row is its stable ID. Earlier conversation IDs remain valid for messages, read state and notifications.
+    Exchange membership comes from the proposer and receiver on each exchange. Creating a proposal or starting
+    a chat finds or creates the same pair under ordered user locks. Each proposal retains its own lifecycle.
   - Transport is REST. The open chat screen polls for new messages at a modest interval; an FCM push triggers a
     refresh. No WebSocket/SignalR.
   - Read state: opening a conversation marks the other participant's messages as read.
@@ -206,3 +206,5 @@ matters (e.g. maximum duration, maximum search radius).
 ## 8. Solicitud del usuario — 7 de diciembre de 2026
 
 Se autoriza agregar **Chats** a la barra principal, entre Intercambios y Perfil, con acceso propio al listado de conversaciones. Se conserva el acceso contextual desde juegos/intercambios. Los identificadores de navegación existentes 0–4 permanecen estables; Chats usa 5. Se pospone Firebase por instrucción expresa del usuario; esta prueba usa la API y MySQL de desarrollo con Docker. El catálogo adjunto por el usuario ya está incluido en `backend/seed/catalog.sql` como upsert reutilizable; no se aplican sus INSERT sin protección sobre una base existente.
+
+En las cinco pestañas Inicio, Buscar, Mis juegos, Intercambios y Chats, un deslizamiento hacia la izquierda avanza una posición y hacia la derecha retrocede. Los extremos tienen tope. Perfil conserva acceso por toque. El gesto del sistema desde el borde mantiene la navegación Atrás.

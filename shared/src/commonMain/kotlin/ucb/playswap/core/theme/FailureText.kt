@@ -1,9 +1,9 @@
 package ucb.playswap.core.theme
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import edu.ucb.ds.theme.PlaySwapDsTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import playswap.shared.generated.resources.*
@@ -22,5 +22,9 @@ fun Failure.textRes(): StringResource = when (this) {
 
 @Composable
 fun FailureText(failure: Failure, modifier: Modifier = Modifier) {
-    Text(stringResource(failure.textRes()), modifier = modifier, color = MaterialTheme.colorScheme.error)
+    Text(
+        text = stringResource(failure.textRes()),
+        modifier = modifier,
+        color = PlaySwapDsTheme.colors.error
+    )
 }

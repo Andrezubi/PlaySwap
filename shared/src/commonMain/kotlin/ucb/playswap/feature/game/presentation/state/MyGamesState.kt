@@ -14,6 +14,16 @@ data class MyGamesState(
     val removingWishlistGameId: Long? = null
 )
 
+sealed interface MyGamesEvent {
+    data object OnLoad : MyGamesEvent
+    data object OnRetry : MyGamesEvent
+    data class OnSelectTab(val tab: Int) : MyGamesEvent
+    data class OnRemoveCopy(val copyId: Long) : MyGamesEvent
+    data class OnRemoveFromWishlist(val gameId: Long) : MyGamesEvent
+    data object OnAddNewGame : MyGamesEvent
+}
+
 sealed interface MyGamesEffect {
     data class ShowError(val failure: Failure) : MyGamesEffect
+    data class NavigateToAddGame(val target: String) : MyGamesEffect
 }

@@ -1,12 +1,28 @@
-# PlaySwap — Implementation Tasks
+# Tasks.md
+# Refactorización integral de arquitectura, implementación MVVM-MVI y Design System
 
-> Read `AGENTS.md` and `docs/decisions.md` first. Work in order, one slice at a time. Inspect before editing.
-> Preserve the existing UI/assets except the deviations in `docs/decisions.md` §1.
-> Update checkboxes and the status log as work proceeds. A slice is done only when its **Acceptance** passes.
+---
 
-## Rubric tracker
+## Profile registration and interactive location picker
 
-Corte del 6 de diciembre de 2026, limitado al recorrido Android de la defensa. El backlog posterior incluye funciones secundarias. Las verificaciones históricas acreditadas a Andrés y al equipo se conservan en el registro. El resultado de esta pasada figura al final.
+### Implementation scope
+
+- [x] Add registration API contract.
+- [x] Add user registration endpoint.
+- [x] Add public console catalog endpoint.
+- [x] Validate user information and coordinates.
+- [x] Hash passwords using ASP.NET Core Identity.
+- [x] Persist users and selected consoles in a transaction.
+- [x] Add backend registration tests.
+- [ ] Verify functional Android registration.
+- [ ] Verify real console catalog in the Android application.
+- [ ] Verify interactive Leaflet map on Android.
+- [ ] Verify coordinate selection and confirmation.
+- [ ] Verify coordinate removal and cancellation.
+- [ ] Verify persistence from Android to MySQL.
+- [ ] Execute new frontend automated tests.
+- [ ] Execute regression tests.
+- [ ] Capture final evidence.
 
 | Criterio | Puntos | Estado | Evidencia de entrega |
 |---|---:|---|---|
@@ -22,21 +38,17 @@ Corte del 6 de diciembre de 2026, limitado al recorrido Android de la defensa. E
 | Localize resource management | 5 | In progress | Recursos ES/EN con las mismas claves y formatos. Configuración cambia el idioma, se traduce un evento existente y la preferencia se restaura tras reiniciar. Falta identificar con el docente la herramienta o integración «Localize» exigida. |
 | App demo | 10 | Verified | Guion de cuatro minutos, seed repetible y ensayo instrumentado de cinco etapas con dos cuentas y reinicios reales. Los comandos de MySQL, API, emulador y pruebas están en README. |
 
-**Balance de evidencia:** 9 criterios verificados. Dos criterios tienen su función Android demostrada y una condición pendiente de confirmación docente. La calificación corresponde al docente.
+### Database
 
-## First graded milestone
+The approved database schema is preserved.
 
-- [x] Record the Android build and existing test results as the baseline (Windows rerun in the status log).
-- [X] Start the backend and load reproducible development data for two users.
-- [x] Sign in as User A and open the correct game from the catalog or search.
-- [x] Submit a temporary exchange with copies from both participants.
-- [x] Sign in as User B and accept the proposal.
-- [x] Restart the app and verify that both users can still see the exchange.
-- [x] Verify that a failed submission shows an error and does not open confirmation (instrumented Compose test with a repository double).
-- [x] Run unit tests and Android UI tests. Record commands, results, and blockers in the status log.
+The implementation reuses the existing User.Latitude
+and User.Longitude fields, both nullable and defined
+as DECIMAL(10,7).
 
-**Acceptance:** The Android app demonstrates the full exchange flow against the
-backend, persists the correct state, and passes the relevant unit and UI tests.
+No schema extensions have been applied.
+
+### Observed backend results
 
 ## 0. Discovery and baseline
 
@@ -160,7 +172,7 @@ tests pass.
 
 - [x] Backend `POST /exchanges` (proposal): proposer from claims; receiver ≠ proposer; ≥1 copy per side; each
       copy `Available` and owned by the side offering it; no duplicate copies; `DueDate >= StartDate`; max
-      duration validated; creates the exchange-linked conversation; creates `ExchangeProposed` notification.
+      duration validated; finds or creates the conversation for the two participants; creates `ExchangeProposed` notification.
 - [ ] Backend `GET /exchanges?tab=pending|active|history` (paginated, participant-only), `GET /exchanges/{id}`.
 - [x] Backend `POST /exchanges/{id}/accept|reject|confirm-return` con permisos por participante.
 - [x] La aceptación bloquea y reserva todas las copias. La segunda confirmación libera todas y registra CompletedAt en la misma transacción.
@@ -190,7 +202,7 @@ MySQL 9; non-participants get 404.
 
 **Acceptance:** two users can chat, history paginates, non-members get 404; tests pass.
 
-**Validación Android de esta implementación:** pendiente de ejecutar `ChatUiTest` en un teléfono o AVD con aceleración. Ver registro al final; no cerrar la aceptación visual con pruebas no ejecutadas.
+**Validación Android.** El registro al final recoge las pruebas Compose del chat y el recorrido de Mateo y Sofía en dos emuladores.
 
 ## 8. Reviews
 
@@ -235,199 +247,1149 @@ MySQL 9; non-participants get 404.
 - [x] Test parsing, validation, offline fallback and the submitted duration from the visible form.
 - [x] Capture a published Firebase change on the Android development app.
 
-**Acceptance:** app works with Firebase unavailable using defaults; invalid remote values are ignored.
+## 1. Objetivo general
 
-## 11. Settings, localization, themes
+Realizar una refactorización arquitectónica completa de toda la aplicación Kotlin Multiplatform, siguiendo estrictamente las instrucciones, convenciones, tecnologías y estructuras definidas en `AGENTS.md`.
 
-- [ ] Settings screen: add Idioma and Tema rows; keep Notificaciones and "Perfil visible en búsquedas"
-      (persisted via `IsSearchable` when approved, else hidden); remove deviations per `decisions.md` §1;
-      logout.
-- [ ] Persist language/theme with DataStore; apply language app-wide at runtime; Light, Dark, System.
-- [ ] Complete ES and EN strings for every visible string (including errors and notifications).
-- [ ] Distinct Light/Dark palettes matching the PDF (Light page 2, Dark page 3).
-- [ ] Locale-aware date/time/distance formatting.
-- [ ] Lint/test for hardcoded strings and for missing translations.
+El objetivo es que toda la aplicación tenga una arquitectura uniforme, organizada, mantenible y correctamente implementada, utilizando:
 
-**Acceptance:** switching language/theme updates every screen immediately and persists after restart.
+- Clean Architecture.
+- MVVM-MVI como patrón principal de presentación.
+- Separación real entre Data, Domain y Presentation.
+- ViewModels responsables del estado y de la interacción con los casos de uso.
+- Events, States y Effects correctamente conectados.
+- UseCases para encapsular las operaciones de negocio existentes.
+- Repositories mediante interfaces en Domain e implementaciones en Data.
+- Inyección de dependencias con Koin.
+- Navegación integrada con la arquitectura.
+- Design System compartido y reutilizable en todas las pantallas.
+- Compose Multiplatform para la interfaz.
 
-## 12. Security review
+**IMPORTANTE:** No se busca desarrollar funcionalidades nuevas ni cambiar el funcionamiento actual de la aplicación. Se busca reorganizar y mejorar la arquitectura interna conservando íntegramente el comportamiento existente.
 
-- [ ] Walk every endpoint: auth required, ownership/participant check on every ID and nested ID (IDOR tests).
-- [ ] No exact coordinates, tokens, emails of others, or password hashes in any response.
-- [ ] No passwords, JWTs, FCM tokens, credentials or message content in logs.
-- [ ] Upload path sanitization and content-type verification tests.
-- [ ] Restrictive production CORS; auth rate limiting verified.
-- [ ] Confirm no application data is persisted via Room/local relational DB.
+---
 
-**Acceptance:** security checklist passes with tests where feasible.
+## 2. Documento de referencia obligatorio
 
-## 13. Documentation and release checks
+Antes de comenzar, leer completamente el archivo:
 
-- [ ] `docs/api-contract.md` complete (endpoints, DTOs, errors, assumptions) and matches Swagger.
-- [ ] README: backend startup, MySQL 9, JWT secrets, Swagger URL, Firebase setup; Android setup, base URL,
-      Firebase config, build commands; Remote Config parameters.
-- [x] Build Android app and .NET 10 backend.
-- [x] Run mobile unit/integration tests.
-- [ ] Run backend unit + integration tests on Testcontainers MySQL 9.
-- [ ] Verify Swagger documents every endpoint and protected endpoints reject anonymous access.
-- [ ] Verify no secrets committed.
-- [ ] Verify ES/EN and Light/Dark coverage.
-- [ ] Compare UI against `PlaySwap.pdf`; confirm only the permitted deviations differ.
-- [x] Update the status log with results, blockers and limitations.
+`AGENTS.md`
 
-### Optional coverage
+Este archivo es la referencia principal para realizar todo el trabajo.
 
-A separate black-box API suite is optional. Automated Android UI tests are
-required and tracked in the rubric table.
+Todas las decisiones de arquitectura, organización de paquetes, implementación de ViewModels, Events, States, Effects, UseCases, repositorios, inyección de dependencias, navegación y Design System deben respetar sus indicaciones.
 
-## Status log
+No ignorar, omitir ni reemplazar sus instrucciones por decisiones arquitectónicas propias.
 
-### Revisión previa a la entrega · 6 de diciembre de 2026
+Si alguna instrucción de este Tasks.md entra en conflicto con `AGENTS.md`, detenerse y explicar el conflicto antes de realizar una modificación destructiva.
 
-Rama limpia al inicio, `marvin/implementacion-playswap` en `40f2ed2`. Se conserva la verificación manual de Andrés en `ae0313f`. Revisados Gradle, recursos, navegación, Koin, pantallas, backend y contrato. `DATABASE.txt` contiene 13 tablas y ambas fechas admiten NULL. Sin servicio en 3306/3309 ni Docker en la instalación detectada. El checkout contiene el inventario de Figma y los drawables. El PDF no apareció en la rama. Posteriormente se localizaron los 17 frames de la exportación oficial en el historial Git y se usaron para la comparación. La aplicación Android de este HEAD está registrada en `playswap-86ae5`.
+---
 
-### Windows baseline
+## 3. Restricciones obligatorias
 
-At `d90ce58`, the repository contained the Android app with static catalog and exchange screens, two arithmetic example tests and no backend project. With the Android Studio JDK, `.\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest --rerun-tasks --console=plain` returned `BUILD SUCCESSFUL in 22s` (81 tasks executed). Both example tests passed.
+La refactorización debe cumplir las siguientes condiciones durante todo el proceso.
 
-### Exchange milestone verification
+### 3.1. No modificar la lógica funcional
+
+- No cambiar las reglas de negocio existentes.
+- No modificar los algoritmos actuales.
+- No cambiar cálculos ni validaciones funcionales.
+- No alterar las condiciones de ejecución.
+- No modificar los resultados que devuelve cada operación.
+- No cambiar el comportamiento de las funcionalidades.
+- No eliminar funcionalidades existentes.
+- No introducir comportamientos nuevos.
+- No simplificar ni reemplazar implementaciones funcionales por otras diferentes.
+
+La lógica existente debe trasladarse a la capa arquitectónica correspondiente, no reinventarse.
+
+### 3.2. No modificar el diseño visual
+
+- No rediseñar ninguna pantalla.
+- No cambiar colores.
+- No cambiar tipografías.
+- No cambiar tamaños.
+- No cambiar espaciados.
+- No modificar dimensiones de componentes.
+- No cambiar iconos.
+- No sustituir imágenes.
+- No modificar animaciones.
+- No cambiar distribuciones, alineaciones ni jerarquías visuales.
+- No modificar textos visibles.
+- No alterar navegación ni interacciones existentes.
+
+La integración del Design System debe conservar exactamente la apariencia actual.
+
+### 3.3. No modificar el backend
+
+- No modificar endpoints.
+- No cambiar contratos de API.
+- No modificar servicios del backend.
+- No modificar modelos o estructuras del servidor.
+- No cambiar autenticación ni autorización.
+- No alterar la comunicación existente con el backend.
+- No cambiar la base de datos ni sus operaciones.
+
+### 3.4. No modificar los tests
+
+- No modificar archivos de pruebas.
+- No eliminar pruebas.
+- No cambiar expectativas.
+- No modificar datos de prueba para hacer pasar pruebas.
+- No desactivar pruebas.
+- No cambiar la configuración de testing para ocultar errores.
+
+Los tests existentes deben conservarse y utilizarse para comprobar que la refactorización no haya alterado el comportamiento.
+
+### 3.5. No modificar dependencias sin justificación
+
+- No actualizar versiones de Kotlin.
+- No actualizar versiones de Compose.
+- No actualizar versiones de Ktor.
+- No actualizar versiones de Koin.
+- No modificar versiones de plugins.
+- No cambiar configuraciones de Gradle innecesariamente.
+- No incorporar librerías alternativas que reemplacen tecnologías existentes.
+
+Si una dependencia es estrictamente necesaria para implementar la arquitectura definida en `AGENTS.md`, documentar el motivo y solicitar autorización antes de modificarla.
+
+---
+
+# 4. FASE 1: Auditoría completa del proyecto
+
+Antes de modificar código, realizar un análisis integral de la aplicación.
+
+No limitarse a revisar algunos módulos o funcionalidades.
+
+### 4.1. Revisar la estructura completa
+
+Identificar:
 
 | Windows command | Verified outcome |
 |---|---|
-| `.\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest :androidApp:connectedDebugAndroidTest --console=plain` | `BUILD SUCCESSFUL in 40s`. The 7 host tests passed (2 baseline, 3 proposal rules/ViewModel, 2 Ktor MockEngine). Both instrumented Compose tests passed on the Pixel 9 emulator running Android 17. |
-| `dotnet build backend/PlaySwap.slnx --no-restore --verbosity quiet` | .NET 10 build succeeded with 0 warnings and 0 errors. |
-| `dotnet test backend/PlaySwap.slnx --no-restore --filter 'Category!=MySQL9' --verbosity quiet` | 18 passed. Tests cover proposal validation, receiver-only acceptance, reservation conflicts, EF model construction, anonymous requests and the Swagger contract. |
+| dotnet build backend/PlaySwap.slnx | Build succeeded. Initial xUnit2031 warning was addressed. |
+| dotnet test backend/PlaySwap.Tests/PlaySwap.Tests.csproj --filter "FullyQualifiedName~RegistrationTests&Category!=MySQL9" | 17 passed, 0 failed. |
+| dotnet test backend/PlaySwap.Tests/PlaySwap.Tests.csproj --filter "FullyQualifiedName~RegistrationTests&Category=MySQL9" | 1 passed, 0 failed. |
 
-The host tests exercise both copy IDs, session restoration with test storage, unauthorized responses, duplicate submission and retry. The Compose tests use the real form and ViewModel with a repository double. Successful submission opens confirmation. A simulated conflict displays an error, retains the selected copy and keeps the form open.
+MySQL integration verified registration, stored
+coordinates, password hashing, console relationships,
+duplicate account rejection and login.
 
-### Pending acceptance on MySQL 9 at the exchange milestone (historical)
+The integration test used an isolated MySQL 9 container.
 
-- Andrés completed the manual two-user milestone, including persistence after restarting Android, in commit `ae0313f`. His exact server version, live schema comparison and automated MySQL 9 integration results were not recorded in that commit.
+### Frontend verification
 
-- The project owner confirmed that `SwapPlayDB` does not exist on the workstation. `DATABASE.txt` is the authorized schema reference. It defines 13 tables and nullable `Exchange.StartDate` and `DueDate`. All proposed schema extensions remain pending approval.
-- Docker was unavailable for this run. The isolated development service in `backend/compose.yaml` targets MySQL 9 on loopback port 3309 with its own volume. Loading the development schema and demo accounts, comparing the live DDL with the snapshot, and checking EF mappings against that instance remain pending.
-- Run `dotnet test backend/PlaySwap.slnx --filter 'Category=MySQL9'` when Docker is available. The authored Testcontainers case checks two concurrent acceptances, copy reservations, notifications and visibility from a fresh database context.
-- The design reference reviewed was `SwapPlay mockup.pdf` (19 pages), including home/search (5/12), comparison (6), proposal (7), confirmation (8), exchanges (10) and login (16). Full visual verification remains pending.
-
-### Earlier verification in the source checkout
-
-- `dotnet test backend/PlaySwap.Tests/PlaySwap.Tests.csproj --filter 'Category!=MySQL9'`: 20 passed.
-  Includes anonymous access checks for both inbox routes and Swagger coverage.
-- Shared Android Kotlin compiled and the seven existing Android host tests passed. Full APK assembly
-  was blocked in that checkout by Windows denying execution of `protoc` (`CreateProcess` error 623).
-- MySQL-backed inbox verification remains pending. Use the same two accounts from the manual exchange check.
-
-### Integrated inbox and Android Remote Config (historical)
-
-The working branch already contained Andrés's commit `ae0313f`. The authenticated inbox, home bell, localized text, navigation and API contract were integrated from the other checkout based on that commit, including its untracked notification sources. The first graded milestone checkboxes above preserve his manual results.
-
-| Command | Outcome in the integrated checkout |
+| Verification | Result |
 |---|---|
-| `.\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest :androidApp:connectedDebugAndroidTest --console=plain` | `BUILD SUCCESSFUL in 35s`. Debug APK assembled. JUnit reports confirm 12 host tests and 4 instrumented tests passed, with zero skipped, on Windows and the Pixel 9 Android 17 emulator respectively. |
-| `dotnet test backend/PlaySwap.slnx --no-restore --filter 'Category!=MySQL9' --verbosity quiet` | 20 passed. Includes anonymous requests to both inbox routes and Swagger registration. |
-| `dotnet test backend/PlaySwap.slnx --no-build --filter 'Category=MySQL9' --logger 'console;verbosity=normal'` | 1 infrastructure failure before database assertions. Testcontainers reported `DockerUnavailableException` connecting to `npipe://./pipe/docker_engine`. MySQL 9 verification remains pending. |
+| Android assembly after second delivery | BUILD SUCCESSFUL, reported with cached tasks. |
+| Android assembly after map implementation | Pending |
+| RegistrationApiTest | 7 tests authored; execution pending |
+| RegistrationViewModelTest | 15 tests authored; execution pending |
+| LocationPickerTest | 15 tests authored; execution pending |
+| ProfileCreationUiTest | 6 tests authored; execution pending |
+| Existing frontend regression tests | Pending |
+| Live registration from Android | Pending |
+| MySQL coordinate verification from Android | Pending |
 
-The instrumented tests cover marking and reopening the inbox using a test repository, two submissions with Firebase unavailable (success and exchange conflict), and visible remote chips with a 21-day proposal using injected parameters. Host tests cover the authenticated notifications client, malformed parameters, the backend duration ceiling and a delayed fetch after the user has selected a duration.
+### Academic rubric contribution
 
-The MySQL 9 test now exercises the authenticated inbox for both recipients after proposal and acceptance, checks ownership and reads the persisted flag in a fresh request. Its fixture mounts the DDL as an initialization SQL file. The schema and Andrés's development database were not modified.
+This functionality contributes evidence to:
 
-**Manual inbox check for Andrés:** from a new exchange, B sees the proposal, marks it read and reopens the bell. After B accepts, A sees the acceptance and repeats the read/reopen check. Record the exchange ID, server version and outcome for each account. This workstation had no available development API on port 5080 or MySQL on port 3309. The previous exchange/restart evidence stands independently of this check.
+- REST connectivity through Ktor.
+- Clean Architecture.
+- ViewModel and immutable UI state.
+- Unit and integration testing.
+- Compose UI testing.
+- Spanish and English localization.
+- Backend persistence using the approved MySQL schema.
 
-**Remote Config demo:** follow the README to publish `[3,21,30]` with a default of `21` in the development project and reopen the proposal. The device tests use injected values and an injected Firebase outage. Publication, fetch from that live template and the before/after capture are still pending. The backend continues to enforce 90 days independently.
+The existing eleven-criterion project checklist remains
+the authoritative rubric record.
 
-### Entrega Android · resultados de esta pasada (6 de diciembre de 2026)
+Do not close unrelated project criteria based solely
+on registration tests.
 
-Base Git `40f2ed224dd84e4138e47f22161ed971aa8e0808`. Se reutilizaron el intercambio de Andrés y las pruebas del equipo. Las fechas y los conteos de las secciones anteriores son históricos. El ensayo siguiente corresponde al árbol de trabajo de esta rama.
+### End-to-end evidence
 
-| Comando ejecutado en Windows | Resultado observado |
-|---|---|
-| `.\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest :androidApp:connectedDebugAndroidTest --console=plain` con JBR de Android Studio | Build final correcto en 21 s (116 tareas, 6 ejecutadas y 110 actualizadas). XML de host: 13 aprobadas, 0 omitidas. XML de Android: 8 casos, 6 aprobados, 2 optativos omitidos, 0 errores. AVD `Medium_Phone_API_37.0`, Android 17 / API 37. Los dos casos optativos se ejecutaron aparte. |
-| `dotnet build backend/PlaySwap.slnx --no-restore --verbosity quiet` | SDK .NET 10.0.103. 0 advertencias y 0 errores de compilación. EF emitió avisos de ejecución sobre valores predeterminados booleanos durante el seed. El marcado de lectura se verificó en la base real. |
-| `dotnet test backend/PlaySwap.slnx --no-build --filter 'Category!=MySQL9' --verbosity quiet` | 21 aprobadas, 0 omitidas. Incluye reglas, autenticación, Swagger y acceso anónimo a perfil/bandeja. Swagger respondió HTTP 200 durante el ensayo. |
-| `dotnet test backend/PlaySwap.slnx --no-build --filter 'Category=MySQL9' --logger 'console;verbosity=normal'` con Testcontainers | Una falla de infraestructura al conectar a `npipe://./pipe/docker_engine`, antes de ejecutar las aserciones. Pendiente de repetición con Docker. |
-| `.\backend\Start-PortableDemo.ps1 -MySqlBin "$env:TEMP\playswap-mysql-9.5.0-bin\mysql-9.5.0-winx64\bin" -IntegrationTest` | Misma prueba de integración en instancia desechable MySQL 9.5.0: 1 aprobada. Dos aceptaciones concurrentes sobre las mismas copias dieron 204 y 409. Se verificaron reserva, conversación, dos vistas de Activos, destinatarios, propiedad y lectura. El servidor informó 13 tablas y `StartDate`/`DueDate` como `datetime`, ambas NULL permitidas. Se cargó directamente `DATABASE.txt`. |
-| El mismo lanzador sin `-IntegrationTest`, seguido de `.\androidApp\Test-LiveDemo.ps1 -RemoteChip 15` | Cinco etapas aprobadas: `propose`, `accept`, `checkReceiver`, `readAcceptance`, `checkProposer`. ADB forzó el cierre antes de cada etapa. Sofía vio la propuesta y Mateo la aceptación. Ambas bandejas conservaron la marca leída al reabrir. El intercambio siguió en Activos tras reiniciar con cada cuenta. Cambio a español y tema oscuro en la app real. |
-| `adb shell am instrument -w -e class ucb.playswap.PublishedConfigTest -e publishedConfig true ucb.playswap.test/androidx.test.runner.AndroidJUnitRunner` | 1 aprobada. El SDK marcó las dos claves como remotas. Valor publicado: opciones `[7,15,30]`, predeterminado `7`. El primer intento específico de 21 falló porque esa plantilla no incluía 21. En el ensayo separado el formulario mostró 15. El test inyectado sí mostró, seleccionó y envió 21. |
-| XML de Compose ES/EN, importaciones de dominio y `git diff --check` | 101 claves por idioma con cero diferencias de nombres o marcadores de formato. Sin dependencias de Ktor, Firebase, Compose o repositorios concretos en el dominio del recorrido. Sin errores de whitespace. |
+- Android device or emulator: pending
+- Android API level: pending
+- MySQL server version: pending
+- Registered test username: pending
+- Selected latitude: pending
+- Selected longitude: pending
+- Stored latitude: pending
+- Stored longitude: pending
+- Login result: pending
+- Screenshot references: pending
+- Commit references: pending
 
-**Lectura de la API tras el ensayo** (dos logins nuevos). Mateo Claros → intercambio 1 `Accepted`, `ExchangeAccepted`, `referenceId=1`, `isRead=true`. Sofía Valenzuela → intercambio 1 `Accepted`, `ExchangeProposed`, `referenceId=1`, `isRead=true`. En el perfil de cada cuenta aparecieron 0 copias disponibles y 1 deseado tras la reserva. La compilación, las pruebas y estas lecturas se realizaron en este equipo. El APK final quedó instalado en el AVD. El ensayo terminó con la sesión cerrada, el emulador apagado y los puertos 3309 y 5080 libres. El resultado anterior de Andrés permanece en `ae0313f`.
+### Documentation
 
-**Evidencia para mostrar.** [Guion y comandos](README.md), [frames y comparación](docs/FIGMA_INVENTORY.md) y [notificaciones reales](docs/evidence/bandejas.jpg). APK debug generado en `androidApp/build/outputs/apk/debug/androidApp-debug.apk`, SHA-256 `5FA5C9611DA484B8B206E2D42BA34D1F1DC4C4AF10F3425D8812730C671BF921`.
+See [Profile registration and location picker](docs/profile-registration.md).
 
-| Pendiente | Responsable y siguiente paso |
-|---|---|
-| Exigencia concreta de Localize | Docente: identificar el producto y la evidencia que evalúa. Equipo: asociar los recursos ES/EN existentes si exige una plataforma. |
-| Notificación del sistema / FCM | Configurar credenciales del backend y probar la entrega FCM con dos dispositivos y la app destinataria en segundo plano. |
-| Ejecución de Testcontainers | Marvin o CI: iniciar Docker con contenedores Linux y ejecutar el comando `Category=MySQL9` sin el lanzador portátil. |
-| Publicar exactamente 21 si se desea durante la defensa | Administrador del proyecto de desarrollo autorizado: publicar opciones `[3,21,30]` y predeterminado `21`, anotar versión y capturar el formulario nuevo. Este checkout apunta a `playswap-86ae5`. No consta acceso de edición a `dispositivos-moviles-23f66`. |
-| Alcance visual y de plataforma | El inventario conserva el enlace a la exportación oficial. La comparación muestra las ocho pantallas lado a lado. Verificación de esta entrega en Android. Las funciones secundarias y su paridad visual completa conservan el estado del backlog. |
+- Todos los módulos del proyecto.
+- Todos los paquetes.
+- Todas las funcionalidades.
+- Todas las pantallas.
+- Todos los Composables.
+- Todos los ViewModels existentes.
+- Todos los servicios.
+- Todos los repositorios.
+- Todos los modelos.
+- Todos los DTO.
+- Todos los DataSources.
+- Todos los UseCases.
+- Todos los sistemas de navegación.
+- Toda la configuración de Koin.
+- Todas las configuraciones de Gradle.
+- Todos los elementos del Design System, si existe.
+
+### 4.2. Identificar problemas arquitectónicos
+
+Buscar específicamente:
+
+- Pantallas que llaman directamente a servicios.
+- Composables que contienen lógica de negocio.
+- Composables que realizan solicitudes HTTP.
+- ViewModels que contienen demasiadas responsabilidades.
+- ViewModels que acceden directamente a implementaciones de Data.
+- Repositorios ubicados en capas incorrectas.
+- Modelos de API utilizados directamente en la interfaz.
+- DTO utilizados como modelos de dominio.
+- Lógica de negocio duplicada.
+- Operaciones que deberían estar encapsuladas en UseCases.
+- Eventos que no están conectados a los ViewModels.
+- Estados que no representan correctamente la interfaz.
+- Effects que no se utilizan o no están conectados.
+- Dependencias circulares.
+- Dependencias entre capas que incumplen Clean Architecture.
+- Pantallas que implementan patrones diferentes sin justificación.
+- Componentes visuales duplicados.
+- Componentes que deberían pertenecer al Design System.
+
+### 4.3. Crear un inventario
+
+Documentar todas las funcionalidades y sus archivos relacionados.
+
+Para cada funcionalidad indicar:
+
+- Nombre.
+- Pantallas involucradas.
+- ViewModels existentes.
+- Servicios utilizados.
+- Repositorios existentes.
+- Modelos y DTO.
+- Operaciones disponibles.
+- Estado arquitectónico actual.
+- Archivos que necesitan reorganización.
+- Archivos nuevos que serán necesarios.
+
+### 4.4. Plan de refactorización
+
+Antes de ejecutar cambios masivos, elaborar un plan por funcionalidades.
+
+El plan debe indicar:
+
+1. Qué archivos se conservarán.
+2. Qué archivos se moverán.
+3. Qué archivos se reorganizarán.
+4. Qué archivos necesitarán modificaciones.
+5. Qué archivos nuevos se crearán.
+6. Cómo se conservará la lógica existente.
+7. Cómo se conectarán las dependencias.
+8. Cómo se verificará que el comportamiento no haya cambiado.
+
+No realizar una reorganización masiva sin comprender primero las dependencias existentes.
+
+---
+
+# 5. FASE 2: Implementar Clean Architecture en toda la aplicación
+
+Aplicar Clean Architecture de forma uniforme en todas las funcionalidades.
+
+La arquitectura debe respetar la siguiente dirección de dependencias:
+
+- Presentation depende de Domain.
+- Data implementa los contratos definidos en Domain.
+- Domain no depende de Presentation ni de Data.
+
+## 5.1. Estructura por funcionalidad
+
+Organizar cada funcionalidad utilizando una estructura equivalente a la siguiente:
+
+    catalog/
+    ├── data/
+    │   ├── datasource/
+    │   ├── dto/
+    │   ├── mapper/
+    │   ├── repository/
+    │   └── service/
+    │
+    ├── domain/
+    │   ├── model/
+    │   ├── repository/
+    │   └── usecase/
+    │
+    └── presentation/
+        ├── screen/
+        └── viewmodel/
+            ├── CatalogViewModel.kt
+            ├── CatalogState.kt
+            ├── CatalogEvent.kt
+            └── CatalogEffect.kt
+
+Esta estructura es una referencia. Adaptarla a los nombres y convenciones reales de cada funcionalidad.
+
+No crear carpetas vacías ni archivos que no tengan una responsabilidad real.
+
+## 5.2. Capa Data
+
+Reorganizar todas las implementaciones relacionadas con acceso a datos.
+
+### DataSource
+
+Responsabilidades:
+
+- Acceder a las fuentes de datos existentes.
+- Ejecutar las operaciones de comunicación actuales.
+- Encapsular el acceso a servicios externos.
+- Mantener la implementación de las operaciones existentes.
+
+### DTO
+
+Responsabilidades:
+
+- Representar los datos recibidos o enviados a las fuentes externas.
+- Mantener los contratos existentes.
+- Evitar que los modelos de transporte se filtren innecesariamente hacia Domain y Presentation.
+
+### Mapper
+
+Responsabilidades:
+
+- Convertir DTO en modelos de dominio.
+- Convertir modelos de dominio en DTO cuando sea necesario.
+- Centralizar conversiones existentes sin modificar sus resultados.
+
+### Repository
+
+Responsabilidades:
+
+- Implementar las interfaces declaradas en Domain.
+- Coordinar las fuentes de datos.
+- Mantener el comportamiento de las operaciones existentes.
+- Transformar los resultados a modelos de dominio.
+
+### Service
+
+Responsabilidades:
+
+- Mantener las operaciones de comunicación existentes.
+- Encapsular las llamadas a servicios externos.
+- Evitar que las pantallas accedan directamente a estos servicios.
+
+No cambiar endpoints, parámetros, respuestas ni contratos.
+
+## 5.3. Capa Domain
+
+Implementar la capa de dominio de cada funcionalidad.
+
+### Model
+
+- Crear o reorganizar modelos independientes de la infraestructura.
+- Representar los conceptos utilizados por las funcionalidades.
+- Evitar dependencias de DTO, Compose o frameworks de presentación.
+
+### Repository
+
+- Declarar interfaces para las operaciones que necesita la aplicación.
+- Mantener contratos claros.
+- No implementar aquí el acceso a servicios externos.
+
+### UseCase
+
+Crear casos de uso para las operaciones existentes.
+
+Cada UseCase debe representar una operación concreta y tener una responsabilidad clara.
+
+Ejemplos orientativos:
+
+- GetCatalogUseCase.
+- GetCatalogDetailUseCase.
+- CreateCatalogItemUseCase.
+- UpdateCatalogItemUseCase.
+- DeleteCatalogItemUseCase.
+
+Los nombres y operaciones reales deben derivarse del código existente.
+
+**Regla fundamental:** trasladar la lógica existente a los UseCases cuando corresponda. No cambiar su funcionamiento, resultados, validaciones ni condiciones.
+
+## 5.4. Capa Presentation
+
+Reorganizar todas las pantallas y sus elementos de presentación.
+
+Responsabilidades:
+
+- Mostrar información.
+- Recibir interacciones del usuario.
+- Enviar Events al ViewModel.
+- Observar States.
+- Ejecutar Effects.
+- Mantener la presentación visual actual.
+
+Las pantallas no deben implementar acceso directo a datos ni lógica de negocio.
+
+---
+
+# 6. FASE 3: Implementar MVVM-MVI en todas las funcionalidades
+
+Esta es una de las partes más importantes de la tarea.
+
+No basta con crear archivos llamados `ViewModel`, `State`, `Event` y `Effect`.
+
+Todos deben estar implementados y conectados realmente.
+
+## 6.1. ViewModel
+
+Cada funcionalidad debe tener un ViewModel responsable de:
+
+- Recibir Events.
+- Ejecutar los UseCases correspondientes.
+- Gestionar estados.
+- Emitir Effects.
+- Coordinar las operaciones de la pantalla.
+- Manejar operaciones asíncronas mediante las herramientas existentes.
+- Exponer el estado a la interfaz.
+
+El ViewModel no debe:
+
+- Implementar directamente la comunicación HTTP.
+- Acceder a DataSource.
+- Acceder directamente a servicios de infraestructura.
+- Contener lógica visual.
+- Contener código de interfaz.
+- Reimplementar operaciones que corresponden a los UseCases.
+
+## 6.2. State
+
+Cada pantalla o conjunto de pantallas que comparta un mismo flujo debe tener un estado explícito.
+
+Representar los datos necesarios para dibujar la interfaz.
+
+Cuando corresponda, contemplar:
+
+- Datos cargados.
+- Indicador de carga.
+- Errores.
+- Estados vacíos.
+- Selecciones.
+- Formularios.
+- Datos de entrada.
+- Resultados de operaciones.
+
+No modificar los estados visibles ni el comportamiento de la interfaz.
+
+## 6.3. Event
+
+Todas las interacciones relevantes deben estar representadas mediante Events.
+
+Ejemplos:
+
+- Load.
+- Refresh.
+- Search.
+- SelectItem.
+- Create.
+- Update.
+- Delete.
+- Retry.
+- FormFieldChanged.
+
+Los Events deben representar acciones reales de la interfaz.
+
+No crear eventos decorativos o sin implementación.
+
+## 6.4. Effect
+
+Utilizar Effects para eventos de una sola ejecución que no deban mantenerse dentro del State.
+
+Según las necesidades reales de cada pantalla, pueden representar:
+
+- Navegación.
+- Mensajes.
+- Notificaciones.
+- Confirmaciones.
+- Errores que requieren una acción puntual.
+- Otras acciones transitorias.
+
+Los Effects deben ser emitidos por el ViewModel y consumidos por la pantalla correspondiente.
+
+No duplicar información innecesariamente entre State y Effect.
+
+## 6.5. Flujo obligatorio
+
+La comunicación debe seguir este flujo:
+
+    Usuario
+       |
+       v
+    Screen / Composable
+       |
+       v
+    Event
+       |
+       v
+    ViewModel
+       |
+       v
+    UseCase
+       |
+       v
+    Domain Repository
+       |
+       v
+    Data Repository
+       |
+       v
+    DataSource
+       |
+       v
+    Service / Fuente de datos
+
+    Resultado
+       |
+       v
+    ViewModel
+       |
+       +------> State ------> Screen
+       |
+       +------> Effect -----> Screen
+
+Este flujo debe aplicarse a todas las funcionalidades que realicen operaciones de datos o interacciones que requieran coordinación de presentación.
+
+## 6.6. Conexión real de los componentes
+
+Verificar obligatoriamente que:
+
+- Las pantallas envíen Events.
+- Los ViewModels reciban y procesen Events.
+- Los ViewModels ejecuten UseCases.
+- Los UseCases utilicen interfaces de repositorio.
+- Los repositorios de Data implementen esas interfaces.
+- Los ViewModels actualicen States.
+- Las pantallas observen States.
+- Los Effects sean consumidos correctamente.
+- Koin proporcione las dependencias necesarias.
+
+No dejar componentes desconectados ni implementaciones incompletas.
+
+---
+
+# 7. FASE 4: Refactorización de todas las pantallas
+
+Revisar individualmente todas las pantallas de la aplicación.
+
+No limitarse a las pantallas principales.
+
+### 7.1. Revisar todos los Composables
+
+Buscar:
+
+- Llamadas directas a servicios.
+- Solicitudes HTTP.
+- Acceso directo a repositorios de Data.
+- Operaciones de base de datos.
+- Lógica de negocio.
+- Cálculos que corresponden a Domain.
+- Validaciones funcionales.
+- Estados administrados incorrectamente.
+- Operaciones asíncronas que deberían coordinarse desde ViewModel.
+
+### 7.2. Reorganizar las responsabilidades
+
+Cada pantalla debe:
+
+1. Obtener su ViewModel mediante el mecanismo existente de inyección de dependencias.
+2. Observar el State.
+3. Enviar Events.
+4. Consumir Effects.
+5. Mostrar los datos recibidos.
+6. Mantener los componentes visuales y sus interacciones originales.
+
+### 7.3. Mantener la UI original
+
+La refactorización debe ser interna.
+
+Conservar:
+
+- La estructura visual.
+- Los componentes.
+- Las animaciones.
+- Los colores.
+- Las dimensiones.
+- Las tipografías.
+- Los textos.
+- Los iconos.
+- Los recursos.
+- La navegación visible.
+- Los comportamientos de interacción.
+
+No reconstruir las pantallas desde cero si pueden reorganizarse las implementaciones existentes.
+
+### 7.4. Eliminar accesos incorrectos
+
+Al finalizar, no deben existir pantallas que accedan directamente a servicios o fuentes de datos cuando esa responsabilidad corresponda a las capas Data y Domain.
+
+No eliminar código funcional sin comprobar previamente que su responsabilidad haya sido trasladada y que todos sus consumidores estén conectados.
+
+---
+
+# 8. FASE 5: Implementar o reorganizar el Design System
+
+Revisar primero si el proyecto ya dispone de un Design System.
+
+## 8.1. Si no existe
+
+Crear el Design System siguiendo las instrucciones de `AGENTS.md` y las tecnologías existentes.
+
+Organizar sus elementos en:
+
+    theme/
+    ├── Color.kt
+    ├── Type.kt
+    └── Theme.kt
+
+    components/
+    ├── buttons/
+    │   └── PrimaryButton.kt
+    ├── inputs/
+    ├── cards/
+    ├── surfaces/
+    ├── lists/
+    └── labels/
+
+    icons/
+        └── UserIcon.kt
+
+Adaptar los nombres y la estructura a las necesidades reales del proyecto.
+
+## 8.2. Si ya existe
+
+No crear otro Design System paralelo.
+
+Auditar el existente y:
+
+- Reorganizar sus paquetes.
+- Unificar componentes duplicados.
+- Centralizar los tokens.
+- Corregir inconsistencias arquitectónicas.
+- Mejorar la reutilización.
+- Mantener los componentes que ya funcionan.
+- Evitar eliminar componentes utilizados por la aplicación.
+
+## 8.3. Tokens de diseño
+
+Centralizar los valores visuales existentes.
+
+### Colors
+
+- Primary.
+- Secondary.
+- Background.
+- Error.
+
+Incluir otros colores existentes cuando sean necesarios para conservar la interfaz.
+
+### Typography
+
+- Heading.
+- Body.
+- Label.
+
+Conservar familias tipográficas, tamaños, pesos y estilos originales.
+
+### Spacing
+
+- Small: 4dp.
+- Medium: 8dp.
+- Large: 16dp.
+
+Si la aplicación utiliza otros espaciados, conservarlos y centralizarlos también.
+
+## 8.4. Componentes reutilizables
+
+Centralizar los componentes que realmente se repiten:
+
+- Botones.
+- Campos de texto.
+- Cards.
+- Surfaces.
+- Listas.
+- Labels.
+- Iconos.
+- Otros componentes existentes.
+
+No cambiar su apariencia ni comportamiento.
+
+## 8.5. Tema compartido
+
+Implementar o reorganizar el tema para permitir acceder a los tokens mediante una API consistente.
+
+Ejemplo orientativo:
+
+    MyProjectTheme.colors.primary
+
+La API definitiva debe adaptarse al Design System real.
+
+## 8.6. Publicación e integración del Design System
+
+Si el Design System es un módulo o proyecto independiente, revisar su configuración de publicación.
+
+Configuración de referencia:
+
+    plugins {
+        id("maven-publish")
+    }
+
+    group = "edu.ucb.ds"
+    version = "1.0.0-SNAPSHOT"
+
+Publicar mediante:
+
+    ./gradlew publishToMavenLocal
+
+En el proyecto consumidor, comprobar que los repositorios incluyan:
+
+    dependencyResolutionManagement {
+        repositories {
+            google()
+            mavenCentral()
+            mavenLocal()
+        }
+    }
+
+Integrar la dependencia:
+
+    commonMain.dependencies {
+        implementation("edu.ucb.ds:shared:1.0.0-SNAPSHOT")
+    }
+
+### Verificaciones obligatorias
+
+- Comprobar que el artefacto publicado realmente se llame `shared`.
+- Verificar el `group` y la versión.
+- Revisar `libs.versions.toml` del Design System.
+- Revisar `libs.versions.toml` del proyecto consumidor.
+- Verificar compatibilidad entre Kotlin, Compose y las demás dependencias.
+- Evitar actualizar versiones sin autorización.
+- Comprobar que Maven Local resuelva correctamente la dependencia.
+- Verificar que el proyecto compile después de la integración.
+
+No asumir que los nombres del ejemplo coinciden necesariamente con los módulos reales. Primero inspeccionar la configuración existente.
+
+## 8.7. Integrar el Design System en todas las pantallas
+
+Una vez preparado el Design System:
+
+- Revisar todas las pantallas.
+- Identificar componentes visuales repetidos.
+- Sustituir implementaciones duplicadas por los componentes compartidos cuando corresponda.
+- Centralizar colores, tipografías y espaciados.
+- Mantener las mismas propiedades visuales.
+- Evitar que cada pantalla defina sus propios tokens equivalentes.
+- No introducir cambios visuales durante la migración.
+
+El objetivo es que todas las pantallas utilicen un sistema visual coherente sin que el usuario perciba diferencias en la interfaz.
+
+---
+
+# 9. FASE 6: Integración con Koin
+
+Reorganizar la inyección de dependencias para reflejar correctamente las capas arquitectónicas.
+
+Mantener el mecanismo de Koin existente.
+
+Separar los módulos cuando corresponda:
+
+### DataModule
+
+Registrar:
+
+- DataSources.
+- Services.
+- Implementaciones de repositorios.
+- Dependencias de acceso a datos.
+
+### DomainModule
+
+Registrar:
+
+- UseCases.
+- Otras dependencias de Domain que necesiten inyección.
+
+### PresentationModule
+
+Registrar:
+
+- ViewModels.
+- Dependencias de presentación.
+
+Verificar que:
+
+- Todas las interfaces de Domain tengan su implementación registrada.
+- Los UseCases reciban los repositorios correspondientes.
+- Los ViewModels reciban sus UseCases.
+- Todas las pantallas puedan obtener sus ViewModels.
+- No existan dependencias sin resolver.
+- No existan registros duplicados o innecesarios.
+
+No cambiar la configuración de inicialización de Koin sin comprobar primero cómo funciona actualmente.
+
+---
+
+# 10. FASE 7: Integración con navegación
+
+Revisar toda la navegación de la aplicación.
+
+Mantener:
+
+- Rutas existentes.
+- Argumentos existentes.
+- Parámetros.
+- Navegación entre pantallas.
+- Flujos actuales.
+- Comportamiento de regreso.
+- Deep links, si existen.
+
+Reorganizar la navegación para que sea compatible con la arquitectura.
+
+Las pantallas deben utilizar los ViewModels correspondientes y consumir los Effects de navegación cuando corresponda.
+
+No cambiar destinos ni agregar pantallas nuevas.
+
+---
+
+# 11. FASE 8: Aplicar las reglas a todas las funcionalidades
+
+Realizar la refactorización de forma completa.
+
+No considerar finalizada la tarea porque una funcionalidad de ejemplo esté correctamente implementada.
+
+Crear una lista de control interna con todas las funcionalidades detectadas durante la auditoría.
+
+Para cada una verificar:
+
+- [ ] Estructura Clean Architecture.
+- [ ] Separación Data, Domain y Presentation.
+- [ ] Modelos de dominio independientes.
+- [ ] DTO correctamente ubicados.
+- [ ] Mappers cuando correspondan.
+- [ ] Interfaces de repositorio en Domain.
+- [ ] Implementaciones de repositorio en Data.
+- [ ] UseCases para operaciones existentes.
+- [ ] ViewModel correctamente implementado.
+- [ ] State conectado.
+- [ ] Events conectados.
+- [ ] Effects conectados cuando correspondan.
+- [ ] Pantallas sin acceso directo a servicios.
+- [ ] Sin lógica de negocio dentro de Composables.
+- [ ] Dependencias registradas en Koin.
+- [ ] Navegación conservada.
+- [ ] Design System utilizado.
+- [ ] UI visualmente conservada.
+- [ ] Comportamiento original conservado.
+
+Repetir esta revisión para todas las funcionalidades, sin excepciones injustificadas.
+
+---
+
+# 12. FASE 9: Validación técnica
+
+Después de cada funcionalidad refactorizada, ejecutar las comprobaciones correspondientes.
+
+## 12.1. Compilación
+
+- Compilar los módulos afectados.
+- Comprobar que no existan errores de referencias.
+- Comprobar que no existan dependencias sin resolver.
+- Comprobar que Koin pueda construir las dependencias.
+- Comprobar que las implementaciones multiplataforma sigan siendo compatibles.
+
+Utilizar las tareas Gradle que correspondan a la estructura real del proyecto.
+
+No asumir nombres de módulos o tareas sin inspeccionar Gradle.
+
+## 12.2. Tests
+
+Ejecutar los tests existentes.
+
+No modificar sus archivos ni sus expectativas.
+
+Si algún test falla:
+
+1. Identificar la causa.
+2. Comprobar si la refactorización cambió el comportamiento.
+3. Corregir la implementación arquitectónica.
+4. Mantener intactos los tests.
+5. Documentar cualquier problema previo que no esté relacionado con la refactorización.
+
+## 12.3. Validación de comportamiento
+
+Comparar el comportamiento anterior y posterior de las funcionalidades.
+
+Comprobar:
+
+- Carga de información.
+- Actualización de información.
+- Formularios.
+- Validaciones.
+- Navegación.
+- Acciones de usuario.
+- Estados de carga.
+- Estados vacíos.
+- Manejo de errores.
+- Operaciones asíncronas.
+- Comunicación con los servicios existentes.
+
+No aceptar una refactorización que compile pero haya alterado el comportamiento funcional.
+
+## 12.4. Validación visual
+
+Comprobar que las pantallas mantengan su apariencia original.
+
+Si existen capturas de referencia, utilizarlas para comparar antes y después.
+
+Verificar:
+
+- Colores.
+- Tipografías.
+- Tamaños.
+- Espaciados.
+- Componentes.
+- Iconos.
+- Imágenes.
+- Distribución.
+- Animaciones.
+
+La integración del Design System no debe introducir cambios visuales.
+
+---
+
+# 13. FASE 10: Limpieza y consistencia
+
+Después de completar todas las funcionalidades:
+
+- Eliminar duplicaciones arquitectónicas únicamente cuando se haya verificado que no tienen consumidores.
+- Eliminar imports innecesarios.
+- Corregir referencias.
+- Eliminar implementaciones obsoletas que ya hayan sido migradas.
+- Comprobar que no existan servicios utilizados directamente desde pantallas.
+- Comprobar que no existan dependencias circulares.
+- Comprobar que Domain sea independiente.
+- Comprobar que todas las funcionalidades sigan las mismas convenciones.
+- Comprobar que el Design System no tenga componentes duplicados innecesariamente.
+
+No eliminar archivos únicamente porque parezcan no utilizarse. Verificar primero sus referencias y posibles usos dinámicos.
+
+---
+
+# 14. FASE 11: Documentación final
+
+Actualizar la documentación necesaria para reflejar la arquitectura resultante.
+
+Documentar:
+
+1. Estructura final del proyecto.
+2. Organización de las capas.
+3. Responsabilidades de Data, Domain y Presentation.
+4. Funcionamiento de MVVM-MVI.
+5. Flujo de Events, States y Effects.
+6. Organización de UseCases.
+7. Inyección de dependencias con Koin.
+8. Navegación.
+9. Estructura del Design System.
+10. Tokens y componentes compartidos.
+11. Configuración de publicación e integración del Design System.
+12. Decisiones arquitectónicas importantes.
+
+La documentación debe describir la implementación real, no una arquitectura ideal que no se haya terminado de implementar.
+
+---
+
+# 15. Criterios de aceptación
+
+La tarea se considerará terminada únicamente cuando se cumplan todos los puntos siguientes.
+
+## Arquitectura
+
+- [ ] Toda la aplicación utiliza Clean Architecture.
+- [ ] Todas las funcionalidades están organizadas en Data, Domain y Presentation.
+- [ ] Domain no depende de Data ni de Presentation.
+- [ ] Los repositorios están correctamente separados por interfaces e implementaciones.
+- [ ] Las operaciones existentes están encapsuladas en UseCases cuando corresponde.
+
+## MVVM-MVI
+
+- [ ] Todas las pantallas están conectadas a sus ViewModels.
+- [ ] Los ViewModels reciben Events.
+- [ ] Los ViewModels actualizan States.
+- [ ] Los Effects se emiten y consumen cuando corresponde.
+- [ ] Los UseCases son ejecutados desde los ViewModels.
+- [ ] No existen archivos arquitectónicos creados únicamente para aparentar una estructura MVVM-MVI.
+- [ ] No existen pantallas con acceso directo a servicios o fuentes de datos.
+
+## Design System
+
+- [ ] Existe un Design System funcional.
+- [ ] Si ya existía, se reorganizó en lugar de duplicarlo.
+- [ ] Los tokens están centralizados.
+- [ ] Los componentes compartidos están correctamente organizados.
+- [ ] Todas las pantallas utilizan el Design System cuando corresponde.
+- [ ] La integración no cambió la apariencia visual.
+
+## Integración
+
+- [ ] Koin tiene todas las dependencias correctamente registradas.
+- [ ] La navegación funciona como antes.
+- [ ] Las dependencias multiplataforma siguen siendo compatibles.
+- [ ] El proyecto compila.
+
+## Conservación
+
+- [ ] No se modificó el backend.
+- [ ] No se modificó la lógica funcional.
+- [ ] No se modificó el comportamiento de las funcionalidades.
+- [ ] No se modificó la UI.
+- [ ] No se modificaron los tests.
+- [ ] No se eliminaron funcionalidades.
+- [ ] No se introdujeron cambios de dependencias no autorizados.
+
+---
+
+# 16. Informe de finalización obligatorio
+
+Al terminar, entregar un informe que contenga:
+
+### A. Auditoría inicial
+
+- Problemas arquitectónicos encontrados.
+- Funcionalidades revisadas.
+- Estado inicial del Design System.
+
+### B. Cambios realizados
+
+- Archivos reorganizados.
+- Archivos creados.
+- Archivos modificados.
+- Estructuras eliminadas únicamente cuando correspondía.
+- Funcionalidades refactorizadas.
+
+### C. Arquitectura final
+
+- Estructura de carpetas.
+- Implementación de Clean Architecture.
+- Implementación de MVVM-MVI.
+- Flujo real de Events, States y Effects.
+- Integración de UseCases.
+- Configuración de Koin.
+- Navegación.
+- Design System.
+
+### D. Validaciones
+
+- Resultado de compilación.
+- Resultado de tests.
+- Problemas encontrados.
+- Problemas corregidos.
+- Comprobaciones visuales realizadas.
+
+### E. Restricciones
+
+Confirmar explícitamente si se conservaron:
+
+- La lógica funcional.
+- El comportamiento de la aplicación.
+- El diseño visual.
+- El backend.
+- Los tests.
+- Las dependencias y versiones existentes.
+
+Si alguna restricción tuvo que incumplirse por una incompatibilidad técnica, documentar exactamente qué ocurrió y por qué. No ocultar modificaciones.
+
+---
+
+# 17. Instrucción final
+
+Ejecutar la refactorización completa de acuerdo con `AGENTS.md`.
+
+No limitarse a crear carpetas, mover archivos o generar clases vacías.
+
+Se necesita una implementación real, funcional y conectada de toda la arquitectura.
+
+La prioridad principal es conseguir que **todas las funcionalidades y pantallas utilicen Clean Architecture y MVVM-MVI de manera uniforme**, con Events, States, Effects, ViewModels y UseCases correctamente conectados.
+
+El Design System también debe quedar implementado e integrado en toda la aplicación.
+
+Conservar íntegramente la lógica funcional, el comportamiento, la UI, el backend y los tests.
+
+Trabajar progresivamente, verificar cada funcionalidad y corregir los problemas arquitectónicos antes de continuar.
+
+**No declarar la tarea finalizada mientras existan funcionalidades sin migrar, pantallas que incumplan la arquitectura o componentes que estén creados pero no conectados.**
+
+La decisión anterior se invirtió. Hacia la izquierda se avanza y la nueva pestaña entra desde la derecha. Hacia la derecha se retrocede con la transición inversa. Pasó `.\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest :androidApp:assembleDebugAndroidTest --console=plain`. La fase instrumentada `swipeTabs` pasó en `emulator-5554` con la API local y confirmó Inicio → Buscar hacia la izquierda, Buscar → Inicio hacia la derecha, ambos límites, el orden, la selección por toque y el estado conservado.
+
+### Remaining limitations
+
+- iOS requires build and runtime verification on macOS.
+- The interactive map requires internet connectivity.
+- Address search and GPS auto-location are not implemented.
+- Profile picture upload is outside this registration scope.
+- Visual parity with the official design requires review.
+- Entity Framework boolean default warnings remain under
+  the existing backend configuration.
 
 
-## Conversaciones — inspección del 6 de diciembre de 2026
+## Profile Registration — Design System Integration
 
-Baseline: `8e1dff2`, árbol limpio antes de editar (`git --git-dir=.git --work-tree=. status --short`). Revisados catálogo y Gradle KMP, navegación, Koin, sesión/Ktor, temas y recursos ES/EN, pantallas existentes, API .NET y mapeos EF, `DATABASE.txt`, decisiones y contrato. Chat era una maqueta con datos fijos; las propuestas ya persisten Conversation. No se cambia esquema ni versiones. `PlaySwap.pdf` no está en el checkout: se inspeccionó la exportación oficial `09_chat-screen.png` del commit `24c5f38` como referencia visual. No hay conexión configurada a una BD de desarrollo activa; se verificará el esquema con una instancia desechable MySQL 9. No se usan datos ni credenciales de producción.
+The registration screens and interactive location
+picker were refactored to reuse the existing
+PlaySwap Design System.
 
+### Changes
 
-### Conversaciones — resultados del 7 de diciembre de 2026
+- [x] Remove independent registration color constants.
+- [x] Reuse MaterialTheme.colorScheme.
+- [x] Reuse MaterialTheme.typography.
+- [x] Reuse MaterialTheme.shapes.
+- [x] Reuse PlaySwapAction.
+- [x] Centralize registration form components.
+- [x] Centralize shared spacing tokens.
+- [x] Reuse official application icons.
+- [x] Apply the shared palette to Leaflet controls.
+- [x] Apply the shared palette to Android WebView.
+- [x] Apply the shared palette to iOS WKWebView.
+- [ ] Verify the Light theme on Android.
+- [ ] Verify the Dark theme on Android.
+- [ ] Verify visual consistency with Figma.
+- [ ] Execute regression tests.
+- [ ] Capture updated visual evidence.
 
-- Implementados los seis endpoints y DTOs del contrato. JWT y pertenencia se verifican en el backend. Los mensajes nuevos y su notificación se guardan juntos; envío/lectura toman el mismo bloqueo de conversación para no marcar llegadas posteriores como leídas. La creación directa bloquea los dos usuarios en orden ascendente y evita duplicados entre procesos. Sin cambios de esquema ni de versiones.
-- Android/KMP conectado con Koin, navegación por conversación/usuario/intercambio, estados inmutables y efectos SharedFlow, borrador conservado al fallar, guardas contra doble envío, historial con cursor, sondeo ligado al ciclo de vida y a Remote Config (defecto 5 segundos). Se recorre el intervalo nuevo completo aunque lleguen más de 50 mensajes entre consultas. Entrada desde detalle del juego, tarjeta de intercambio, listado de conversaciones y notificación NewMessage.
-- ES/EN: 135 claves por idioma, cero diferencias de nombres. El chat utiliza las paletas existentes Light/Dark. Dominio del chat sin importaciones de Compose, Ktor, Android o Firebase. `git diff --check` correcto.
+### Design System files
 
-| Comando / comprobación | Resultado observado |
-|---|---|
-| `dotnet test backend/PlaySwap.Tests/PlaySwap.Tests.csproj --no-restore --filter 'Category!=MySQL9' -m:1 -p:UseSharedCompilation=false` | 51 aprobadas después de corregir la proyección de conversación para el proveedor MySQL. Backend .NET 10 compilado. |
-| MySQL Community 9.5.0 Windows, instancia nueva y desechable, snapshot `DATABASE.txt`; `dotnet test backend/PlaySwap.Tests/PlaySwap.Tests.csproj --no-build --no-restore --filter 'Category=MySQL9' --verbosity normal` | 1 integración aprobada. Inspección: 13 tablas; StartDate/DueDate DATETIME NULL. Incluye intercambio previo, ocho creaciones directas simultáneas en ambas direcciones, una sola conversación directa, separación de conversación del intercambio, 55 mensajes y sus notificaciones, páginas 50+5 sin duplicados, lectura parcial que deja 5 pendientes, lectura completa, respuesta y 404 para el tercero en consulta/envío/lectura. |
-| Preparación de esa instancia | Se usó una copia de `Start-PortableDemo.ps1` en el área de trabajo: raíz de proyecto explícita, sin enumeración global de puertos (denegada por el entorno), y ejecución del test ya compilado sin restore. El test conserva su guardia de directorio temporal desechable y base inicialmente vacía. El servidor se detuvo al finalizar. Docker/Testcontainers sigue sin ejecutarse en este equipo. |
-| Compilación Android normal | El código compartido del chat compiló. El build completo encontró un fallo preexistente de Windows al lanzar `protoc-3.25.1-windows-x86_64.exe` (DLL 623) para `LogApi.proto`, sin consumidores en fuentes Android. No se cambiaron versiones ni protecciones del sistema. |
-| AVD Pixel_10_Pro_XL | No arrancó: no hay acceso a aceleración de hardware desde este entorno. `ChatUiTest` contiene escenarios de envío correcto y fallido; su ejecución en dispositivo, comparación visual y ensayo de dos cuentas con el APK siguen pendientes. iOS no compilado en Windows. |
+- core/theme/PlaySwapTheme.kt
+- core/theme/PlaySwapAction.kt
+- core/theme/PlaySwapIcons.kt
+- core/theme/PlaySwapForm.kt
+- core/theme/FailureText.kt
 
-La aceptación completa en dispositivo permanece pendiente. Los resultados siguientes, si existen, corresponden al cierre de la compilación Kotlin y al empaquetado de comprobación.
+### Validation status
 
+Implementation provided.
 
-**Cierre de compilación Kotlin y empaquetado de comprobación.** Tras corregir el uso de recursos del icono de envío (se reutiliza `SendIcon` del proyecto con etiqueta accesible ES/EN) y mostrar carga desde el inicio de la consulta de configuración, se repitieron las comprobaciones sobre las fuentes finales. Resultado: **24 pruebas host aprobadas, 0 fallos** (incluye 5 de `ChatViewModelTest` y 1 de `ChatRepositoryTest`), APK debug y APK de pruebas instrumentadas compilados. Las pruebas de interfaz están compiladas, pero no ejecutadas en dispositivo.
+Build, automated tests and visual verification
+remain pending until actual results are recorded.
 
-Comando final ejecutado en una sola instancia de Gradle (JAVA_HOME = JBR de Android Studio):
+No new dependencies or database schema changes.
 
-```powershell
-.\gradlew.bat :shared:testAndroidHostTest :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest --init-script C:\Users\brend\Documents\Codex\2026-12-06\est\work\skip-unused-proto.gradle --no-daemon --max-workers=1 '-Pkotlin.compiler.execution.strategy=in-process' '-Pkotlin.incremental=false' '-Dorg.gradle.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8' --no-configuration-cache --console=plain
-```
-
-El init script de verificación, externo al repositorio, deshabilita **únicamente** `androidApp:generateDebugProto` para el archivo preexistente y no utilizado `LogApi.proto`. Las versiones y los scripts Gradle del proyecto permanecen intactos. El APK generado es de comprobación y no acredita que el build normal de protobuf funcione en este Windows. Una exclusión con `-x` no bastó por la relación del proveedor de salidas con Kotlin; se utilizó `enabled = false` en el init script. Se detuvieron las compilaciones simultáneas y se desactivó la caché incremental para evitar interferencias locales. La ejecución final produjo `BUILD SUCCESSFUL`.
-
-Verificaciones que permanecen pendientes: `ChatUiTest` en dispositivo/AVD funcional, comparación visual Light/Dark y ES/EN con el frame 09, recorrido de dos cuentas desde el APK con reinicio, build Android normal con `protoc` operativo e iOS en un equipo compatible. Las pruebas backend con MySQL sí realizaron lectura y escritura reales y volvieron a consultar mediante solicitudes JWT independientes.
-
-
-## Pestaña Chats y demo Docker — 7 de diciembre de 2026
-
-Solicitud del usuario: posponer Firebase, usar el seed MySQL con las cuentas demo y dar a Chats una pestaña principal. Inspeccionados adjunto SQL, catálogo actual, Compose, DemoUsers, navegación y las siete barras existentes. El catálogo actual ya contiene seis consolas, 19 juegos y las claves de imagen solicitadas; se conserva sin sobrescribirlo. El suplemento adjunto no es un seed completo ni crea usuarios.
-
-Implementado: pestaña Chats (ID 5) entre Intercambios y Perfil conservando los IDs 0–4, navegación desde todas las pantallas con barra, barra propia del listado de conversaciones y acción Nuevo chat sin propuesta. Se conservan los accesos desde juego/intercambio. Icono Canvas compatible con Android y tres textos ES/EN. Añadido Start-DockerDemo.ps1 para contraseñas ocultas, Compose MySQL 9, importación idempotente del catálogo y seed de cuentas, comprobación de datos y arranque de API local. No se borra ningún volumen ni se cambian contraseñas de cuentas existentes.
-
-Estado inicial del motor: Docker instalado; `docker info` y `docker desktop status` no encontraron el motor Linux. `docker desktop start --detach` anunció el inicio, pero las consultas posteriores no encontraron el motor. Se pidió al usuario abrir Docker Desktop. La ejecución real del seed en Docker queda pendiente de verificación; no se acredita con la prueba MySQL portátil previa.
-
-
-**Verificación de pestaña y preparación Docker:** `Start-DockerDemo.ps1` pasó el parser de PowerShell (0 errores). `docker compose -p playswap-chat-config-check -f backend/compose.yaml config --quiet`, con claves efímeras en variables de proceso, finalizó correctamente sin imprimir secretos. El usuario confirmó Docker iniciado, pero `docker info` y `docker ps` devolvieron permiso denegado en el canal local `dockerDesktopLinuxEngine`. La herramienta de permisos no pudo representar ese canal. Por tanto no se creó ni se cargó un contenedor desde el agente; se entregó al usuario el comando exacto del lanzador para ejecutar en su consola y elegir sus claves. La consulta posterior a Swagger local no encontró todavía una API disponible. La confirmación de carga/arranque de esa demo sigue pendiente del usuario.
-
-**Android:** `:shared:testAndroidHostTest :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest` terminó `BUILD SUCCESSFUL` (7m 1s), con 24 pruebas host, 0 fallos y 0 errores. Se usaron los mismos parámetros de compilación y el init script externo de la verificación anterior para omitir solo el generador protobuf no utilizado, además de un único worker y compilación sin caché incremental. Las pruebas instrumentadas están compiladas, pero no ejecutadas. Los 138 nombres de recursos ES/EN coinciden. Los IDs de las cinco pestañas previas se conservan; Chats es 5. Tras el build solo se quitaron espacios al final de líneas sin cambiar tokens del código. No se repitió la suite backend porque no se cambió su implementación.
-
-**Comprobación posterior con el usuario, 7 de diciembre de 2026:** el usuario inició Docker y la demo. Se obtuvo HTTP 200 del Swagger local, con las rutas de conversaciones y mensajes presentes. Una solicitud de login con una cuenta de comprobación inexistente devolvió 401 tras consultar la tabla User, confirmando la conexión API–MySQL sin usar las contraseñas del usuario. En el teléfono físico se configuró el puente USB mediante ADB reverse para el puerto 5080. El usuario confirmó primero el inicio de sesión y después que el chat funciona, antes de solicitar publicar la rama adrian/chats. Esta es evidencia manual del usuario, no una ejecución de ChatUiTest ni una verificación de Firebase. El acceso directo del agente al motor Docker continuó denegado; no se atribuye al agente la carga del contenedor. La revisión visual exhaustiva de ambos idiomas/temas y las pruebas instrumentadas siguen pendientes.
-
-## PR de Adrián · devolución bilateral y chats (7 de diciembre)
-
-Base local y remota `82dc79f` en `adrian/chats`, OriginalUI `d90ce58`. Parche FCM preexistente (22 archivos rastreados modificados y 3 nuevos). Revisados contrato, decisiones, Gradle, navegación, DI, recursos, tema, pantallas, servicios y DATABASE.txt. El lanzador portátil arrancó MySQL 9.5.0 con 13 tablas y StartDate/DueDate DATETIME nullable. La integración previa pasó 1/1. Referencia visual: export oficial en `24c5f38`; PlaySwap.pdf ausente del proyecto y Descargas.
-
-### Evidencia de esta revisión
-
-- **Backend.** `dotnet build backend/PlaySwap.slnx --verbosity quiet` pasó con 0 advertencias y 0 errores. `dotnet test backend/PlaySwap.slnx --no-build --filter 'Category!=MySQL9' --verbosity quiet` pasó 56/56.
-- **Persistencia y concurrencia.** `.\backend\Start-PortableDemo.ps1 -MySqlBin "$env:TEMP/playswap-mysql-9.5.0-bin/mysql-9.5.0-winx64/bin" -IntegrationTest` pasó 1/1 sobre MySQL 9.5.0. La integración incluye propuestas solapadas, 409 al ofrecer o aceptar copias ocupadas, rechazo sin liberar la reserva de otro intercambio, historial y búsqueda de ambos participantes. Comprueba las dos orientaciones del chat, acceso exclusivo, aviso MySQL del destinatario y llamada al despachador de push mediante un doble.
-- **Devolución.** Dos solicitudes simultáneas de la misma cuenta dejan solo su lado en Exchanged. La otra cuenta conserva Reserved. Se probaron eliminación bloqueada en ambos estados, segunda confirmación, reintentos después de completar sin cambiar CompletedAt, orden inverso, propuesta con tres copias y reintento antiguo tras reutilizarlas. Las copias finales volvieron a Available.
-- **Docker.** `dotnet test backend/PlaySwap.slnx --no-build --filter 'Category=MySQL9' --logger 'console;verbosity=normal'` devolvió `DockerUnavailableException` antes de crear el contenedor. La ejecución sobre MySQL portátil se registró por separado.
-- **Dos sesiones Android.** La API local se inició con `Start-PortableDemo.ps1`, catálogo y claves efímeras. La prueba utilizó Mateo en `emulator-5554` y Sofía en el AVD temporal independiente `emulator-5556`. El intento inicial de compartir el AVD abierto falló por el bloqueo del emulador. Se completó el recorrido de `.\androidApp\Test-BilateralDemo.ps1 -MateoDevice emulator-5554 -SofiaDevice emulator-5556` por fases con `-Step`. Sofía rechazó y ambos reabrieron Historial. En una nueva propuesta Sofía aceptó mientras Mateo tenía otra solicitud abierta: el envío de Mateo mostró el error en el formulario. Sofía envió «Hola Mateo». Se verificaron los títulos invertidos y el prefijo solo para Sofía. La campana de Mateo perdió el punto al leer el último aviso. Se corrigieron dos esperas de la prueba instrumentada: confirmación de envío en la lista de mensajes y consulta del punto en el árbol semántico sin fusionar.
-- **Reapertura.** Mateo confirmó, reabrió la app, observó el estado de espera y reenvió la petición autenticada. El intercambio siguió activo. Sofía lo completó. Tras reiniciar los procesos, ambos vieron Completado y recuperaron la copia de la otra cuenta en Buscar. La verificación del gesto inyectó un deslizamiento real desde el borde izquierdo de Tus chats y volvió al historial anterior en modo de navegación por gestos.
-- **Referencia visual.** Cotejados `origin/OriginalUI` (commit `d90ce58`) y el export oficial de Figma (en particular el frame 10). Se recuperaron la superficie de la tarjeta, la insignia de estado, las portadas verticales y las pestañas. Para el avatar sin foto se usa la inicial del participante. Se revisaron capturas de Mateo en inglés/claro y de Sofía en español/oscuro. [Comparación con el frame y capturas del APK](docs/evidence/chats-devolucion.jpg).
-- **FCM real pendiente.** El proyecto cliente del APK es `playswap-86ae5`. No se encontró ADC configurada para el backend ni valores de `Push__ProjectId` y `Push__Environment`. No se pudo inspeccionar la base Firestore del proyecto. Ambos emuladores mostraron `playswap_events`, importancia 3, sonido `content://settings/system/notification_sound` en `adb -s <serial> shell dumpsys notification`. La prueba de la campana usa el evento de chat real de la API. La aparición en la barra del sistema y el sonido audible siguen pendientes. Pasos en README, sección «Verificar la entrega push en segundo plano».
-- **Compilación Android y host.** Con `JAVA_HOME=C:/Program Files/Android/Android Studio/jbr` y `GRADLE_USER_HOME=%USERPROFILE%/.gradle`, `.\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest :androidApp:connectedDebugAndroidTest --console=plain` terminó `BUILD SUCCESSFUL` en 37 s. APK debug generado y 25 pruebas host aprobadas. Los informes XML del último recorrido de rutina registraron **8 aprobadas y 2 omitidas por parámetros en cada uno de los dos AVD**, cero errores y fallos. La demo real se ejecutó aparte, compilando también `:androidApp:assembleDebugAndroidTest`.
-- **Remote Config.** Con ambos APK instalados, `adb -s emulator-5554 shell am instrument -w -e class ucb.playswap.PublishedConfigTest -e publishedConfig true ucb.playswap.test/androidx.test.runner.AndroidJUnitRunner` pasó 1/1 contra la plantilla publicada. Esta prueba usa el SDK cliente y acredita únicamente Remote Config.
-- **Entrega local.** `git diff --check` limpio. El esquema y el seed no tienen cambios en el diff. Las sesiones de integración usaron una instancia desechable, independiente de la base del PR.
-- Al cierre se repitió la integración portátil (1/1), y `git ls-remote origin refs/heads/adrian/chats` seguía en `82dc79f`. Se cerraron la API y el AVD temporales de la prueba y se retiró el archivo de claves efímeras.
+Existing localized resources are preserved.
+External Localize integration is unchanged.

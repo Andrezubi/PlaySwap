@@ -81,4 +81,33 @@ class ExchangeApiTest {
             assertNull(session.token.value)
         }
     }
+
+    @Test fun matchesAndComparisonParseMatchTypeAndTheirCopies() = runTest {
+        val session = Session(Storage()).apply { save("token") }
+        val handler = MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/copies" -> {
+                    assertEquals("matches", request.url.parameters["scope"])
+                    respond(
+                        """{"page":1,"pageSize":20,"totalCount":1,"items":[{"id":22,"ownerId":2,"ownerName":"Sofia","gameId":2,"title":"Elden Ring","console":"PS5","matchType":"Total"}]}""",
+                        HttpStatusCode.OK,
+                        headers
+                    )
+                }
+                "/copies/22/comparison" -> respond(
+                    """{"target":{"id":22,"ownerId":2,"ownerName":"Sofia","gameId":2,"title":"Elden Ring","console":"PS5"},"theirCopies":[{"id":22,"ownerId":2,"ownerName":"Sofia","gameId":2,"title":"Elden Ring","console":"PS5"},{"id":23,"ownerId":2,"ownerName":"Sofia","gameId":3,"title":"Hades","console":"PS5"}],"ownWishlist":["Elden Ring"],"theirWishlist":["God of War"],"compatibility":100}""",
+                    HttpStatusCode.OK,
+                    headers
+                )
+                else -> error(request.url.encodedPath)
+            }
+        }
+        createHttpClient(ApiEndpoint("https://unit.test/"), session, handler).use { client ->
+            val repo = RestExchanges(client)
+            val matched = repo.matches()
+            assertEquals("Total", matched.single().matchType)
+            val comparison = repo.comparison(22)
+            assertEquals(listOf(22L, 23L), comparison.theirCopies.map { it.id })
+        }
+    }
 }

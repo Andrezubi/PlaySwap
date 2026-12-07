@@ -1,17 +1,48 @@
 package ucb.playswap.feature.auth.data.repository
 
-import io.ktor.client.*
-import io.ktor.client.call.*
-import io.ktor.client.request.*
-import kotlinx.serialization.Serializable
-import ucb.playswap.core.network.*
+import io.ktor.client.HttpClient
+import ucb.playswap.core.network.Session
+import ucb.playswap.feature.auth.data.datasource.AuthRemoteDataSource
+import ucb.playswap.feature.auth.data.dto.RegisterRequestDto
+import ucb.playswap.feature.auth.data.service.AuthService
+import ucb.playswap.feature.auth.domain.model.RegisterData
+import ucb.playswap.feature.auth.domain.model.RegistrationConsole
 import ucb.playswap.feature.auth.domain.repository.AuthRepository
 
-@Serializable private data class Login(val email: String, val password: String)
-@Serializable private data class LoginResponse(val token: String)
-class AuthRepositoryImpl(private val client: HttpClient, private val session: Session) : AuthRepository {
-    override suspend fun login(email: String, pass: String) = apiCall {
-        val result = client.post("auth/login") { setBody(Login(email.trim(), pass)) }.body<LoginResponse>()
+class AuthRepositoryImpl(
+    private val remoteDataSource: AuthRemoteDataSource,
+    private val session: Session
+) : AuthRepository {
+
+    constructor(client: HttpClient, session: Session) : this(AuthService(client), session)
+
+    override suspend fun login(email: String, pass: String) {
+        val result = remoteDataSource.login(email, pass)
         session.save(result.token)
     }
+
+    override suspend fun register(data: RegisterData): Long {
+        val request = RegisterRequestDto(
+            username = data.username.trim(),
+            name = data.name.trim(),
+            lastname = data.lastname.trim(),
+            email = data.email.trim(),
+            password = data.password,
+            biography = data.biography.trim().ifBlank { null },
+            latitude = data.location?.latitude,
+            longitude = data.location?.longitude,
+            consoleIds = data.consoleIds.distinct()
+        )
+        return remoteDataSource.register(request).userId
+    }
+
+    override suspend fun getRegistrationConsoles(): List<RegistrationConsole> =
+        remoteDataSource.getRegistrationConsoles().map { console ->
+            RegistrationConsole(
+                id = console.id,
+                name = console.name,
+                manufacturer = console.manufacturer,
+                picture = console.picture
+            )
+        }
 }
