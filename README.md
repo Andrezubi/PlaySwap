@@ -4,7 +4,7 @@ Mateo ofrece **God of War Ragnarok** por **Elden Ring**, la copia de Sofía. La 
 
 ## Preparar la demo en Windows
 
-Desde la raíz de la rama `marvin/implementacion-playswap`, usar PowerShell, el SDK .NET 10, Android Studio con JBR y el SDK de Android 37. Elegir **una** de las dos opciones de MySQL. Ambas utilizan `127.0.0.1:3309` y publican la API en `127.0.0.1:5080`.
+Desde la raíz de la rama `adrian/chats`, usar PowerShell, el SDK .NET 10, Android Studio con JBR y el SDK de Android 37. Elegir **una** de las dos opciones de MySQL. Ambas utilizan `127.0.0.1:3309` y publican la API en `127.0.0.1:5080`.
 
 ### En el equipo de Marvin, con MySQL portátil
 
@@ -124,3 +124,91 @@ La versión debug permite una consulta por apertura sin intervalo mínimo. En pr
 **Para publicar 21 días.** En Remote Config, guardar los valores actuales, configurar `exchange_duration_options_days` con `[3,21,30]` y `exchange_duration_default_days` con `21`, y publicar en el proyecto autorizado. Reinstalar debug si se cambió de proyecto. Abrir un formulario nuevo con Internet, capturar las opciones y la versión de la plantilla. Restaurar los valores acordados con el equipo después de exponer.
 
 La prueba instrumentada de la demo inyecta parámetros y un fallo de red. Para consultar la plantilla vigente desde el SDK real, ejecutar `.\gradlew.bat :androidApp:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=ucb.playswap.PublishedConfigTest" "-Pandroid.testInstrumentationRunnerArguments.publishedConfig=true" --console=plain`. El resultado exige origen remoto en ambos parámetros, opciones distintas de las compiladas y una selección válida. [Documentación de Firebase para Android](https://firebase.google.com/docs/remote-config/get-started?platform=android)
+
+
+## Conversaciones entre usuarios
+
+Con la API y MySQL iniciados según las instrucciones anteriores:
+
+1. Iniciar sesión como Mateo, buscar una copia de Sofía y abrir su detalle. **Enviar mensaje** abre o recupera la conversación directa de esas dos cuentas.
+2. Escribir y enviar texto. El envío deshabilita el doble toque; ante error conserva el borrador para reintentar. La lista muestra horas locales y estado enviado/leído.
+3. Iniciar sesión como Sofía. En **Intercambios → Conversaciones** se encuentra el mensaje pendiente. La campana también abre la conversación al tocar una notificación de mensaje.
+4. Responder y volver a Mateo. Mientras el chat está visible consulta la API cada 5 segundos por defecto (Remote Config admite 3–60). Al salir o poner la app en segundo plano se detiene ese sondeo.
+5. **Cargar mensajes anteriores** recorre el historial. Reiniciar la app y reabrir la conversación verifica los datos persistidos en MySQL.
+6. Cada tarjeta de intercambio permite abrir su propia conversación vinculada. La conversación directa y la del intercambio son independientes.
+
+Las pruebas nuevas están en `ChatViewModelTest.kt`, `ChatRepositoryTest.kt`, `ChatRulesTests.cs`, `ChatUiTest.kt` y en el recorrido MySQL/JWT de `MySqlExchangeTests.cs`. La integración incluye ocho solicitudes simultáneas del mismo par, 55 mensajes paginados, lectura parcial/completa, notificaciones, respuesta del receptor y un tercer usuario que recibe 404.
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+.\gradlew.bat :shared:testAndroidHostTest :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest --no-configuration-cache --console=plain
+dotnet test backend/PlaySwap.Tests/PlaySwap.Tests.csproj --filter 'Category!=MySQL9'
+# MySQL 9 desechable: usar Start-PortableDemo.ps1 -IntegrationTest o Testcontainers como se describe arriba.
+# Con un dispositivo disponible:
+.\gradlew.bat :androidApp:connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=ucb.playswap.ChatUiTest' --no-configuration-cache
+```
+
+**Limitaciones del equipo durante esta implementación (7 de diciembre de 2026).** La generación protobuf preexistente de `LogApi.proto` no pudo lanzar `protoc-3.25.1-windows-x86_64.exe` por el error de DLL 623 de Windows; el chat usa Ktor REST y no utiliza ese archivo. No se modificaron versiones ni configuración del sistema para resolverlo. El AVD Pixel_10_Pro_XL tampoco arrancó por falta de acceso a aceleración de hardware desde el entorno de ejecución. La validación de interfaz sobre dispositivo sigue pendiente; los resultados exactos de las demás comprobaciones están en `tasks.md`.
+
+
+Resultado final de esta pasada: **24 pruebas Kotlin host**, **51 pruebas backend** y **1 integración MySQL 9** aprobadas. Se generaron el APK debug y el APK de pruebas instrumentadas sobre las fuentes finales, con un init script externo que deshabilitó solo `generateDebugProto` del `LogApi.proto` sin consumidores para sortear el fallo local de DLL. La compilación normal de ese generador y la ejecución de UI en dispositivo continúan pendientes. El comando y la excepción exactos están registrados en `tasks.md`.
+
+
+## Arranque para probar juegos y la pestaña Chats en Docker
+
+Abrir Docker Desktop con contenedores Linux y esperar a que el motor esté listo. En PowerShell, desde la raíz de PlaySwap:
+
+```powershell
+.\backend\Start-DockerDemo.ps1
+```
+
+El lanzador pide cuatro claves mediante entrada oculta: usuario MySQL, root MySQL y las dos cuentas de demo. Para MySQL usar 12 o más letras/números; para las cuentas usar contraseñas distintas de 12 o más caracteres. No hay contraseñas fijas en el SQL. `--seed-demo` crea `demo.mateo@example.test` y `demo.sofia@example.test` mediante el hasher del backend: Mateo tiene God of War Ragnarok, Sofía tiene Elden Ring, y cada uno desea el juego del otro.
+
+Se carga `DATABASE.txt` en un volumen nuevo. El catálogo idempotente `backend/seed/catalog.sql` se reaplica después del arranque: contiene seis consolas, 19 juegos, sus claves de imagen y las compatibilidades que compartió el compañero. Los UPDATE adicionales de PS5, God of War y Elden Ring ya están incluidos. No hace falta pegar la versión del chat con barras invertidas ni `&#x20;`; no son SQL válido. El adjunto original es un suplemento que asume filas 1 y 2 existentes y sus INSERT simples pueden fallar si los IDs ya existen.
+
+Cada ejecución usa un nombre de proyecto Docker nuevo y deja impreso el comando para detenerlo. Para reabrir una base conservada, usar `-ProjectName <nombre anterior>` con las mismas claves MySQL; las cuentas existentes conservan sus contraseñas anteriores. Se puede usar `-SeedOnly` para preparar y comprobar la base sin iniciar la API. El lanzador no borra volúmenes ni datos. Docker Compose solo ejecuta los scripts de inicialización al crear el volumen; por eso el catálogo se importa también de forma explícita.
+
+Con la consola de la API abierta, en otra consola y con un dispositivo conectado:
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb reverse tcp:5080 tcp:5080
+```
+
+Abrir la app e iniciar sesión como Mateo. En la barra inferior aparece **Chats**, entre Intercambios y Perfil. **Nuevo chat** abre la búsqueda: elegir el juego de Sofía y tocar **Enviar mensaje**, sin proponer ningún intercambio. Enviar un mensaje, cerrar sesión desde Perfil y entrar como Sofía; abrir directamente **Chats** y responder. Reabrir Mateo y comprobar la respuesta. El acceso desde un intercambio se conserva como atajo adicional.
+
+Esta demo es **local**: Docker aloja MySQL y la consola ejecuta la API en el equipo. No requiere migrar el chat a Firebase ni supone un despliegue en Internet.
+
+## Notificaciones push de Android
+
+La API usa Firestore solo para registrar los tokens de dispositivo. La bandeja y su estado de lectura siguen en MySQL. No se aplica una migración de MySQL para push.
+
+- Habilita Cloud Firestore y Cloud Messaging en el mismo proyecto Firebase indicado por el APK. Configura la base Firestore predeterminada y reserva la colección `playswapPushEnvironments` para acceso exclusivo del backend. La APK registra tokens mediante la API autenticada.
+- Configura Application Default Credentials para el proceso de la API. La identidad del servidor necesita acceso a Firestore y permiso para enviar mensajes FCM. Mantén las credenciales fuera del repo y del APK.
+- Define `Push__ProjectId` con el ID del Firebase del APK y `Push__Environment` con un identificador único de esta base de desarrollo, por ejemplo `marvin-demo`. Dos bases de datos diferentes no deben compartir ese identificador. Sin ambas variables, la bandeja interna sigue disponible.
+- Inicia sesión en los dos dispositivos y permite notificaciones en Android. Envía una propuesta, una aceptación y un mensaje de chat con la app destinataria en segundo plano. Verifica el aviso del sistema y luego el punto de pendientes en la campana. El canal PlaySwap usa el sonido por defecto y respeta la configuración del dispositivo.
+- Puedes salir con Inicio o retirar la app de recientes para la prueba. Si usaste Forzar detención, vuelve a abrir PlaySwap antes de repetir la prueba de entrega.
+
+### Verificar la entrega push en segundo plano
+
+El APK de esta rama usa el proyecto Firebase `playswap-86ae5`. En ese proyecto, abrir **Firestore Database → Crear base de datos** si aún falta la base `(default)`. Habilitar Firebase Cloud Messaging API y conceder a la identidad del proceso de la API acceso a documentos de Firestore y permiso de envío FCM. Antes de iniciar el lanzador de demo, configurar en esa misma consola:
+
+```powershell
+$env:Push__ProjectId = 'playswap-86ae5'
+$env:Push__Environment = 'demo-' + [guid]::NewGuid().ToString('N')
+# Si se usa una cuenta de servicio autorizada, introducir la ruta de su archivo externo.
+$env:GOOGLE_APPLICATION_CREDENTIALS = Read-Host 'Ruta del JSON de la cuenta de servicio'
+```
+
+Conservar el mismo identificador de entorno al reabrir esa base. Con dos sesiones Android y permiso de notificaciones, abrir PlaySwap en Mateo y enviarla al fondo con **Inicio**. Desde Sofía, enviar un mensaje. Antes de abrir la campana, desplegar la barra del sistema en Mateo, comprobar el aviso de PlaySwap y la configuración de sonido del canal. Volver al inicio de la app, abrir la campana y marcar las entradas como leídas hasta que desaparezca el punto. Las pruebas instrumentadas reinician procesos, por lo que esta prueba de entrega se hace aparte.
+
+### Repetir rechazo y devolución con dos dispositivos
+
+Con una base de demo nueva y dos dispositivos de prueba con navegación por gestos, sustituir los seriales por los de `adb devices -l`. El script instala ambos APK, conecta cada dispositivo a la API local y pide las claves de Mateo y Sofía. Cada fase vuelve a abrir la app con la sesión del dispositivo.
+
+```powershell
+.\gradlew.bat :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest --console=plain
+.\androidApp\Test-BilateralDemo.ps1 -MateoDevice emulator-5554 -SofiaDevice emulator-5556
+```
+
+La primera propuesta se rechaza y aparece en ambos historiales. En la segunda, Mateo mantiene abierto otro formulario mientras Sofía acepta. Ese envío muestra el error de disponibilidad. Sofía envía un mensaje y ambas sesiones comprueban títulos y vista previa. Mateo confirma primero, reabre la app y repite la solicitud autenticada de confirmación. Sofía confirma después. Las dos sesiones verifican Historial y vuelven a encontrar la copia de la otra persona en Buscar.

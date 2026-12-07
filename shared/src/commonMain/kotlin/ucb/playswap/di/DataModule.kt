@@ -10,6 +10,9 @@ import ucb.playswap.feature.profile.domain.ProfileRepository
 import ucb.playswap.feature.profile.data.RestProfile
 
 val dataModule = module {
+    single<ucb.playswap.feature.chat.domain.repository.ChatRepository> {
+        ucb.playswap.feature.chat.data.repository.RestChat(get())
+    }
     single<ProfileRepository> { RestProfile(get()) }
     single<NotificationRepository> { RestNotifications(get()) }
     single<AuthRepository> { AuthRepositoryImpl(get(), get()) }

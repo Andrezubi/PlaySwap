@@ -25,6 +25,8 @@ class ExchangeViewModelTest {
         override suspend fun comparison(id: Long) = Comparison(target, emptyList(), emptyList(), 0)
             override suspend fun currentName() = "A"
         override suspend fun exchanges(tab: String) = emptyList<ExchangeRow>()
+        override suspend fun reject(id: Long) = Unit
+        override suspend fun confirmReturn(id: Long) = Unit
         override suspend fun accept(id: Long) = Unit
         override suspend fun propose(proposal: Proposal) {
             submissions += proposal

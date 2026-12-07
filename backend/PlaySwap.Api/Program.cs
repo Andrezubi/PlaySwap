@@ -17,6 +17,7 @@ var connection = Required("ConnectionStrings:SwapPlay");
 builder.Services.AddDbContext<SwapDb>(o => o.UseMySQL(connection));
 builder.Services.AddScoped<IExchangeService, ExchangeService>();
 builder.Services.AddScoped<ILibraryService, LibraryService>();
+builder.Services.AddScoped<IChatService, ChatService>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 var issuer = Required("Jwt:Issuer");
 var audience = Required("Jwt:Audience");
@@ -44,6 +45,31 @@ builder.Services.AddSwaggerGen(o =>
 {
     o.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT" });
 });
+var pushProject = builder.Configuration["Push:ProjectId"];
+var pushEnvironment = builder.Configuration["Push:Environment"];
+if (!string.IsNullOrWhiteSpace(pushProject) && !string.IsNullOrWhiteSpace(pushEnvironment))
+{
+    builder.Services.AddSingleton(provider =>
+    {
+        var firebase = new Lazy<(Google.Cloud.Firestore.FirestoreDb Store, FirebaseAdmin.Messaging.FirebaseMessaging Messaging)>(() =>
+        {
+            var credential = Google.Apis.Auth.OAuth2.GoogleCredential.GetApplicationDefault();
+            var store = new Google.Cloud.Firestore.FirestoreDbBuilder
+            {
+                ProjectId = pushProject,
+                Credential = credential
+            }.Build();
+            var app = FirebaseAdmin.FirebaseApp.Create(new FirebaseAdmin.AppOptions
+            {
+                ProjectId = pushProject,
+                Credential = credential
+            }, $"playswap-push-{Guid.NewGuid():N}");
+            return (store, FirebaseAdmin.Messaging.FirebaseMessaging.GetMessaging(app));
+        });
+        return new FirebasePush(firebase, pushEnvironment, provider.GetRequiredService<ILogger<FirebasePush>>());
+    });
+    builder.Services.AddSingleton<IPushDelivery>(provider => provider.GetRequiredService<FirebasePush>());
+}
 var app = builder.Build();
 if (args.Contains("--seed-demo"))
 {
@@ -116,6 +142,20 @@ api.MapPost("/exchanges/{id:long}/accept", async (uint id, IExchangeService serv
     await service.Accept(Actor(user), id);
     return Results.NoContent();
 });
+api.MapPost("/exchanges/{id:long}/reject", async (uint id, IExchangeService service, ClaimsPrincipal user) => {
+    await service.Reject(Actor(user), id);
+    return Results.NoContent();
+});
+api.MapPost("/exchanges/{id:long}/confirm-return", async (uint id, IExchangeService service, ClaimsPrincipal user) => {
+    await service.ConfirmReturn(Actor(user), id);
+    return Results.NoContent();
+});
+api.MapGet("/notifications/unread-count", async (ClaimsPrincipal user, SwapDb db) =>
+{
+    var actor = Actor(user);
+    var count = await db.Set<Notification>().CountAsync(item => item.UserId == actor && !item.IsRead);
+    return new { count };
+});
 api.MapGet("/notifications", async (ClaimsPrincipal user, SwapDb db, int? page, int? pageSize) =>
 {
     var actor = Actor(user);
@@ -170,6 +210,38 @@ api.MapDelete("/wishlist/{gameId:long}", async (uint gameId, ClaimsPrincipal use
     await service.RemoveWishlist(Actor(user), gameId);
     return Results.NoContent();
 });
+api.MapGet("/conversations", (ClaimsPrincipal user, IChatService service, int? page, int? pageSize, uint? exchangeId) =>
+    service.List(Actor(user), page ?? 1, pageSize ?? 20, exchangeId)).Produces<Page<ConversationDto>>();
+api.MapGet("/conversations/{id:long}", (uint id, ClaimsPrincipal user, IChatService service) =>
+    service.Get(Actor(user), id)).Produces<ConversationDto>().ProducesProblem(404);
+api.MapPost("/conversations/direct", (DirectConversationRequest request, ClaimsPrincipal user, IChatService service) =>
+    service.Direct(Actor(user), request.UserId)).Produces<ConversationDto>().ProducesProblem(400).ProducesProblem(404);
+api.MapGet("/conversations/{id:long}/messages", (uint id, ClaimsPrincipal user, IChatService service, uint? beforeMessageId, int? limit) =>
+    service.Messages(Actor(user), id, beforeMessageId, limit ?? 20)).Produces<MessagePage>().ProducesProblem(404);
+api.MapPost("/conversations/{id:long}/messages", async (uint id, SendMessageRequest request, ClaimsPrincipal user, IChatService service) =>
+    Results.Json(await service.Send(Actor(user), id, request.Content), statusCode: 201))
+    .Produces<MessageDto>(201).ProducesProblem(400).ProducesProblem(404);
+api.MapPost("/conversations/{id:long}/read", async (uint id, ReadConversationRequest request, ClaimsPrincipal user, IChatService service) => {
+    await service.Read(Actor(user), id, request.ThroughMessageId);
+    return Results.NoContent();
+}).Produces(204).ProducesProblem(404);
+api.MapPut("/devices/push", async (PushToken request, ClaimsPrincipal user, IServiceProvider services) =>
+{
+    if (!ValidPushToken(request.Token)) return Results.BadRequest();
+    if (services.GetService<FirebasePush>() is not { } push) return Results.StatusCode(503);
+    await push.Register(Actor(user), request.Token);
+    return Results.NoContent();
+});
+api.MapPost("/devices/push/unregister", async (PushToken request, ClaimsPrincipal user, IServiceProvider services) =>
+{
+    if (!ValidPushToken(request.Token)) return Results.BadRequest();
+    if (services.GetService<FirebasePush>() is not { } push) return Results.StatusCode(503);
+    await push.Remove(Actor(user), request.Token);
+    return Results.NoContent();
+});
+static bool ValidPushToken(string token) => token is { Length: >= 10 and <= 4096 } && !token.Any(char.IsWhiteSpace);
 await app.RunAsync();
+
+internal sealed record PushToken(string Token);
 
 public partial class Program { }

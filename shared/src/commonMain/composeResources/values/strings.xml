@@ -123,4 +123,25 @@
     <string name="status_reserved">Reserved</string>
     <string name="add_game_fab">Add game</string>
     <string name="clear_search">Clear</string>
+    <string name="conversations">Conversations</string>
+    <string name="conversations_empty">No conversations yet.</string>
+    <string name="chat_placeholder">Write a message…</string>
+    <string name="chat_send">Send message</string>
+    <string name="chat_empty">Start the conversation with a message.</string>
+    <string name="chat_older">Load earlier messages</string>
+    <string name="chat_read">Read</string>
+    <string name="chat_sent">Sent</string>
+    <string name="chat_direct">Direct conversation</string>
+    <string name="chat_exchange">Exchange conversation</string>
+    <string name="inbox_new_message">You have a new message.</string>
+    <string name="bottom_chats">Chats</string>
+    <string name="chat_new">New chat</string>
+    <string name="chat_start_hint">Find a game and message its owner to start a conversation.</string>
+    <string name="inbox_unread">Notifications, unread</string>
+    <string name="chats_title">Your chats</string>
+    <string name="chat_games">%1$s ↔ %2$s</string>
+    <string name="chat_you">You: %1$s</string>
+    <string name="reject">Reject</string>
+    <string name="confirm_return">Confirm return</string>
+    <string name="awaiting_return">Waiting for the other person to confirm</string>
 </resources>

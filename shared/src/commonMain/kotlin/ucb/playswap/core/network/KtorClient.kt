@@ -22,7 +22,7 @@ fun createHttpClient(endpoint: ApiEndpoint, session: Session, engine: HttpClient
         install(createClientPlugin("SessionToken") {
             onRequest { request, _ ->
                 if (endpoint.url.isBlank()) throw ApiFailure(Failure.Network)
-                if (!request.url.encodedPath.endsWith("/auth/login")) session.token.value?.let { request.bearerAuth(it) }
+                if (request.headers[HttpHeaders.Authorization] == null && !request.url.encodedPath.endsWith("/auth/login")) session.token.value?.let { request.bearerAuth(it) }
             }
         })
         HttpResponseValidator {

@@ -8,5 +8,7 @@ interface ExchangeRepository {
     suspend fun currentName(): String
     suspend fun propose(proposal: Proposal)
     suspend fun exchanges(tab: String): List<ExchangeRow>
+    suspend fun reject(id: Long)
+    suspend fun confirmReturn(id: Long)
     suspend fun accept(id: Long)
 }

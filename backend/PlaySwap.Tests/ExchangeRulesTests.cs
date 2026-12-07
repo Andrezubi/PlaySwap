@@ -40,8 +40,8 @@ public class ExchangeRulesTests
     public void ChecksReceiverAndStatus(uint actor, string status, int expected)
     {
         var exchange = new Exchange { ProposerUserId = 1, ReceiverUserId = 2, Status = status };
-        if (expected == 0) ExchangeRules.CanAccept(exchange, actor);
-        else Assert.Equal(expected, Assert.Throws<RuleException>(() => ExchangeRules.CanAccept(exchange, actor)).Status);
+        if (expected == 0) ExchangeRules.RequirePendingReceiver(exchange, actor);
+        else Assert.Equal(expected, Assert.Throws<RuleException>(() => ExchangeRules.RequirePendingReceiver(exchange, actor)).Status);
     }
 
     [Fact]

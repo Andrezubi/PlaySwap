@@ -23,6 +23,8 @@ class ProposalUiTest {
             override suspend fun comparison(id: Long) = Comparison(Copy(id, 2, "B", "Game B", "PS5"), emptyList(), emptyList(), 0)
             override suspend fun currentName() = "A"
             override suspend fun exchanges(tab: String) = emptyList<ExchangeRow>()
+            override suspend fun reject(id: Long) = Unit
+            override suspend fun confirmReturn(id: Long) = Unit
             override suspend fun accept(id: Long) = Unit
             override suspend fun propose(proposal: Proposal) {
                 check(proposal == Proposal(2, listOf(11), listOf(22), if (remote) 21 else 14))

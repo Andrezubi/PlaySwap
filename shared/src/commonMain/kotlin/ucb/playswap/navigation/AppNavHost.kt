@@ -90,11 +90,13 @@ fun AppNavHost(
             }
             composable<NavRoute.Notifications> {
                 ucb.playswap.feature.notification.presentation.NotificationsScreen(
+                    onOpenConversation = { navController.navigate(NavRoute.Chat(conversationId = it)) },
                     onBack = { navController.popBackStack() }
                 )
             }
             composable<NavRoute.HomeFeed> {
                 HomeFeedScreen(
+                    onNavigateToChats = { navController.navigate(NavRoute.Conversations) { launchSingleTop = true } },
                     onNavigateToNotifications = { navController.navigate(NavRoute.Notifications) },
                     onNavigateToDetail = { gameId -> navController.navigate(NavRoute.MatchDetail(gameId)) },
                     onNavigateToSearch = { navController.navigate(NavRoute.Search) },
@@ -105,6 +107,7 @@ fun AppNavHost(
             }
             composable<NavRoute.Search> {
                 SearchScreen(
+                    onNavigateToChats = { navController.navigate(NavRoute.Conversations) { launchSingleTop = true } },
                     onBack = { navController.popBackStack() },
                     onNavigateToDetail = { gameId -> navController.navigate(NavRoute.MatchDetail(gameId)) },
                     onNavigateToHome = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } },
@@ -119,11 +122,12 @@ fun AppNavHost(
                     gameId = route.gameId,
                     onBack = { navController.popBackStack() },
                     onRequestSwap = { navController.navigate(NavRoute.RequestForm(route.gameId)) },
-                    onNavigateChat = { navController.navigate(NavRoute.Chat) }
+                    onNavigateChat = { peer -> navController.navigate(NavRoute.Chat(peerId = peer)) }
                 )
             }
             composable<NavRoute.MyGames> {
                 MyGamesScreen(
+                    onNavigateToChats = { navController.navigate(NavRoute.Conversations) { launchSingleTop = true } },
                     onBack = { navController.popBackStack() },
                     onAddNewGame = { target -> navController.navigate(NavRoute.AddGame(target)) },
                     onNavigateToHome = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } },
@@ -155,6 +159,9 @@ fun AppNavHost(
             }
             composable<NavRoute.ExchangesList> {
                 ExchangesListScreen(
+                    onNavigateToChats = { navController.navigate(NavRoute.Conversations) { launchSingleTop = true } },
+                    onConversations = { navController.navigate(NavRoute.Conversations) },
+                    onExchangeChat = { navController.navigate(NavRoute.Chat(exchangeId = it)) },
                     onBack = { navController.popBackStack() },
                     onNavigateToHome = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } },
                     onNavigateToSearch = { navController.navigate(NavRoute.Search) },
@@ -162,8 +169,25 @@ fun AppNavHost(
                     onNavigateToProfile = { navController.navigate(NavRoute.Profile) }
                 )
             }
-            composable<NavRoute.Chat> {
+            composable<NavRoute.Conversations> {
+                ucb.playswap.feature.chat.presentation.screen.ConversationsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpen = { navController.navigate(NavRoute.Chat(conversationId = it)) },
+                    onNewChat = { navController.navigate(NavRoute.Search) },
+                    onTabSelected = { tab -> when (tab) {
+                        0 -> navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } }
+                        1 -> navController.navigate(NavRoute.Search)
+                        2 -> navController.navigate(NavRoute.MyGames)
+                        3 -> navController.navigate(NavRoute.ExchangesList)
+                        4 -> navController.navigate(NavRoute.Profile)
+                    } }
+                )
+            }
+            composable<NavRoute.Chat> { backStackEntry ->
+                val route = backStackEntry.toRoute<NavRoute.Chat>()
                 ChatScreen(
+                    onNavigateToChats = { navController.navigate(NavRoute.Conversations) { launchSingleTop = true } },
+                    conversationId = route.conversationId, peerId = route.peerId, exchangeId = route.exchangeId,
                     onBack = { navController.popBackStack() },
                     onNavigateToHome = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } },
                     onNavigateToSearch = { navController.navigate(NavRoute.Search) },
@@ -174,6 +198,7 @@ fun AppNavHost(
             }
             composable<NavRoute.Profile> {
                 ProfileScreen(
+                    onNavigateToChats = { navController.navigate(NavRoute.Conversations) { launchSingleTop = true } },
                     onBack = { navController.popBackStack() },
                     onNavigateSettings = { navController.navigate(NavRoute.Settings) },
                     onNavigateMyGames = { navController.navigate(NavRoute.MyGames) },
@@ -190,6 +215,7 @@ fun AppNavHost(
             }
             composable<NavRoute.Settings> {
                 SettingsScreen(
+                    onNavigateToChats = { navController.navigate(NavRoute.Conversations) { launchSingleTop = true } },
                     preferences = preferences, preferencesVm = preferencesVm,
                     onBack = { navController.popBackStack() },
                     onLogout = { scope.launch { session.save(null) } },

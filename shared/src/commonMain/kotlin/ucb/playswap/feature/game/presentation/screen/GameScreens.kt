@@ -49,7 +49,7 @@ fun MatchDetailScreen(
     gameId: String,
     onBack: () -> Unit,
     onRequestSwap: () -> Unit,
-    onNavigateChat: () -> Unit
+    onNavigateChat: (Long) -> Unit
 ) {
     val vm = koinViewModel<ExchangeViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
@@ -121,7 +121,8 @@ fun MatchDetailScreen(
                 enabled = state.target != null && !state.busy && state.copies.isNotEmpty())
             Spacer(modifier = Modifier.height(12.dp))
             OutlinedButton(
-                onClick = onNavigateChat,
+                onClick = { state.target?.let { onNavigateChat(it.ownerId) } },
+                enabled = state.target != null && !state.busy,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(26.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -139,7 +140,8 @@ fun MyGamesScreen(
     onNavigateToHome: () -> Unit,
     onNavigateToSearch: () -> Unit,
     onNavigateToExchanges: () -> Unit,
-    onNavigateToProfile: () -> Unit
+    onNavigateToProfile: () -> Unit,
+    onNavigateToChats: () -> Unit = {}
 ) {
     val vm = koinViewModel<MyGamesViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
@@ -207,6 +209,8 @@ fun MyGamesScreen(
                         1 -> onNavigateToSearch()
                         3 -> onNavigateToExchanges()
                         4 -> onNavigateToProfile()
+
+                        5 -> onNavigateToChats()
                     }
                 }
             )

@@ -267,3 +267,25 @@ fun StarIcon(modifier: Modifier = Modifier, color: Color = Color(0xFFFFD700)) {
         drawPath(path = path, color = color)
     }
 }
+
+
+@Composable
+fun ChatIcon(modifier: Modifier = Modifier, color: Color = Color.White) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val bubble = Path().apply {
+            moveTo(w * 0.15f, h * 0.15f)
+            lineTo(w * 0.85f, h * 0.15f)
+            lineTo(w * 0.85f, h * 0.70f)
+            lineTo(w * 0.40f, h * 0.70f)
+            lineTo(w * 0.20f, h * 0.90f)
+            lineTo(w * 0.20f, h * 0.70f)
+            lineTo(w * 0.15f, h * 0.70f)
+            close()
+        }
+        drawPath(bubble, color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawLine(color, Offset(w * 0.30f, h * 0.35f), Offset(w * 0.70f, h * 0.35f), strokeWidth = 2.dp.toPx())
+        drawLine(color, Offset(w * 0.30f, h * 0.50f), Offset(w * 0.57f, h * 0.50f), strokeWidth = 2.dp.toPx())
+    }
+}

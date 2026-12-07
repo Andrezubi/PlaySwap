@@ -1,6 +1,13 @@
 package ucb.playswap.feature.home.presentation.screen
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import org.koin.compose.koinInject
+import ucb.playswap.feature.notification.domain.NotificationRepository
 import org.koin.compose.viewmodel.koinViewModel
 import org.jetbrains.compose.resources.stringResource
 import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangeViewModel
@@ -40,11 +47,29 @@ fun HomeFeedScreen(
     onNavigateToSearch: () -> Unit,
     onNavigateToMyGames: () -> Unit,
     onNavigateToExchanges: () -> Unit,
-    onNavigateToProfile: () -> Unit
+    onNavigateToProfile: () -> Unit,
+    onNavigateToChats: () -> Unit = {}
 ) {
     val vm = koinViewModel<ExchangeViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.catalog("", includeName = true) }
+    val notifications = koinInject<NotificationRepository>()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var hasUnread by remember { mutableStateOf(false) }
+    LaunchedEffect(notifications, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                try {
+                    hasUnread = notifications.unreadCount() > 0
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // Retain the last known count until the API is reachable again.
+                }
+                delay(15_000)
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -70,14 +95,21 @@ fun HomeFeedScreen(
                             Text(state.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
                         }
                     }
-                    val notificationsLabel = stringResource(Res.string.inbox_title)
+                    val notificationsLabel = stringResource(if (hasUnread) Res.string.inbox_unread else Res.string.inbox_title)
                     IconButton(
                         onClick = onNavigateToNotifications,
                         modifier = Modifier.testTag("home.inbox").size(40.dp).clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .semantics { contentDescription = notificationsLabel }
                     ) {
-                        BellIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
+                        Box {
+                            BellIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
+                            if (hasUnread) {
+                                Box(Modifier.align(Alignment.TopEnd).size(7.dp)
+                                    .background(MaterialTheme.colorScheme.error, CircleShape)
+                                    .testTag("home.inbox.unread"))
+                            }
+                        }
                     }
                 }
             }
@@ -91,6 +123,8 @@ fun HomeFeedScreen(
                         2 -> onNavigateToMyGames()
                         3 -> onNavigateToExchanges()
                         4 -> onNavigateToProfile()
+
+                        5 -> onNavigateToChats()
                     }
                 }
             )
@@ -158,9 +192,11 @@ fun PlaySwapBottomNav(
         containerColor = MaterialTheme.colorScheme.background,
         tonalElevation = 8.dp
     ) {
-        val items = listOf(Res.string.bottom_home, Res.string.bottom_search, Res.string.bottom_games, Res.string.bottom_exchanges, Res.string.bottom_profile)
+        val items = listOf(0 to Res.string.bottom_home, 1 to Res.string.bottom_search,
+            2 to Res.string.bottom_games, 3 to Res.string.bottom_exchanges,
+            5 to Res.string.bottom_chats, 4 to Res.string.bottom_profile)
 
-        items.forEachIndexed { index, item ->
+        items.forEach { (index, item) ->
             NavigationBarItem(
                 modifier = Modifier.testTag("nav.$index"),
                 selected = currentTab == index,
@@ -172,10 +208,18 @@ fun PlaySwapBottomNav(
                         1 -> SearchIcon(modifier = Modifier.size(22.dp), color = iconColor)
                         2 -> BookIcon(modifier = Modifier.size(22.dp), color = iconColor)
                         3 -> RepeatIcon(modifier = Modifier.size(22.dp), color = iconColor)
+                        5 -> ChatIcon(modifier = Modifier.size(22.dp), color = iconColor)
                         else -> PersonIcon(modifier = Modifier.size(22.dp), color = iconColor)
                     }
                 },
-                label = { Text(stringResource(item), fontSize = 11.sp) },
+                label = {
+                    androidx.compose.foundation.text.BasicText(
+                        stringResource(item), maxLines = 1, softWrap = false,
+                        style = LocalTextStyle.current.copy(color = LocalContentColor.current),
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                            minFontSize = 8.sp, maxFontSize = 11.sp, stepSize = 0.5.sp)
+                    )
+                },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.secondary,
                     selectedTextColor = MaterialTheme.colorScheme.secondary,
@@ -195,7 +239,8 @@ fun SearchScreen(
     onNavigateToHome: () -> Unit,
     onNavigateToMyGames: () -> Unit,
     onNavigateToExchanges: () -> Unit,
-    onNavigateToProfile: () -> Unit
+    onNavigateToProfile: () -> Unit,
+    onNavigateToChats: () -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
     val vm = koinViewModel<ExchangeViewModel>()
@@ -207,7 +252,10 @@ fun SearchScreen(
         stringResource(Res.string.distance_km, number)
     }
     var selectedFilter by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(query, selectedFilter) { vm.catalog(query, console = consoles[selectedFilter]) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(query, selectedFilter) {
+        vm.catalog(query, console = consoles[selectedFilter])
+        onPauseOrDispose { }
+    }
 
     Scaffold(
         topBar = {
@@ -256,6 +304,8 @@ fun SearchScreen(
                         2 -> onNavigateToMyGames()
                         3 -> onNavigateToExchanges()
                         4 -> onNavigateToProfile()
+
+                        5 -> onNavigateToChats()
                     }
                 }
             )

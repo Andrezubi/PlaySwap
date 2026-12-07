@@ -38,7 +38,8 @@ fun ProfileScreen(
     onNavigateMyGames: () -> Unit,
     onNavigateToHome: () -> Unit,
     onNavigateToSearch: () -> Unit,
-    onNavigateToExchanges: () -> Unit
+    onNavigateToExchanges: () -> Unit,
+    onNavigateToChats: () -> Unit = {}
 ) {
     val vm = koinViewModel<ProfileViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
@@ -54,6 +55,8 @@ fun ProfileScreen(
                         1 -> onNavigateToSearch()
                         2 -> onNavigateMyGames()
                         3 -> onNavigateToExchanges()
+
+                        5 -> onNavigateToChats()
                     }
                 }
             )
@@ -251,7 +254,8 @@ fun SettingsScreen(
     onNavigateToSearch: () -> Unit,
     onNavigateToMyGames: () -> Unit,
     onNavigateToExchanges: () -> Unit,
-    onNavigateToProfile: () -> Unit
+    onNavigateToProfile: () -> Unit,
+    onNavigateToChats: () -> Unit = {}
 ) {
     val profileVm = koinViewModel<ProfileViewModel>()
     val state by profileVm.state.collectAsStateWithLifecycle()
@@ -283,6 +287,8 @@ fun SettingsScreen(
                         2 -> onNavigateToMyGames()
                         3 -> onNavigateToExchanges()
                         4 -> onNavigateToProfile()
+
+                        5 -> onNavigateToChats()
                     }
                 }
             )
