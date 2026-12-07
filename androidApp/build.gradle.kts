@@ -51,7 +51,8 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        manifestPlaceholders["playSwapApiUrl"] = providers.gradleProperty("playSwapApiUrl").orElse("").get()
+        manifestPlaceholders["playSwapApiUrl"] = providers.gradleProperty("playSwapApiUrl").orElse("https://vertical-bucket-oxymoron.ngrok-free.dev/").get()
+        manifestPlaceholders["playSwapFallbackApiUrl"] = providers.gradleProperty("playSwapFallbackApiUrl").orElse("http://127.0.0.1:5080/").get()
         versionCode = 1
         versionName = "1.0"
     }
@@ -64,7 +65,8 @@ android {
 
     buildTypes {
         debug {
-            manifestPlaceholders["playSwapApiUrl"] = providers.gradleProperty("playSwapApiUrl").orElse("http://127.0.0.1:5080/").get()
+            manifestPlaceholders["playSwapApiUrl"] = providers.gradleProperty("playSwapApiUrl").orElse("https://vertical-bucket-oxymoron.ngrok-free.dev/").get()
+            manifestPlaceholders["playSwapFallbackApiUrl"] = providers.gradleProperty("playSwapFallbackApiUrl").orElse("http://127.0.0.1:5080/").get()
         }
         release {
             isMinifyEnabled = false

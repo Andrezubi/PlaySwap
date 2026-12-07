@@ -14,13 +14,7 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <meta-data android:name="ucb.playswap.API_URL" android:value="${playSwapApiUrl}" />
-        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="playswap_events" />
-        <service android:name="ucb.playswap.core.config.PlaySwapMessagingService" android:exported="false">
-            <intent-filter>
-                <action android:name="com.google.firebase.MESSAGING_EVENT" />
-            </intent-filter>
-        </service>
+        <meta-data android:name="ucb.playswap.FALLBACK_API_URL" android:value="${playSwapFallbackApiUrl}" />
         <activity
             android:exported="true"
             android:name=".MainActivity">
