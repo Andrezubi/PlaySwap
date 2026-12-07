@@ -4,7 +4,9 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 import ucb.playswap.core.config.domain.usecase.GetAppParametersUseCase
+import ucb.playswap.feature.auth.domain.usecase.GetRegistrationConsolesUseCase
 import ucb.playswap.feature.auth.domain.usecase.LoginUseCase
+import ucb.playswap.feature.auth.domain.usecase.RegisterUseCase
 import ucb.playswap.feature.auth.presentation.viewmodel.AppSessionViewModel
 import ucb.playswap.feature.auth.presentation.viewmodel.AuthViewModel
 import ucb.playswap.feature.auth.presentation.viewmodel.ConsoleSelectionViewModel
@@ -25,6 +27,7 @@ import ucb.playswap.feature.exchange.domain.usecase.GetCatalogCopiesUseCase
 import ucb.playswap.feature.exchange.domain.usecase.GetCurrentUserNameUseCase
 import ucb.playswap.feature.exchange.domain.usecase.GetExchangesUseCase
 import ucb.playswap.feature.exchange.domain.usecase.GetLibraryComparisonUseCase
+import ucb.playswap.feature.exchange.domain.usecase.GetMatchCopiesUseCase
 import ucb.playswap.feature.exchange.domain.usecase.ProposeExchangeUseCase
 import ucb.playswap.feature.exchange.domain.usecase.RejectExchangeUseCase
 import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangeViewModel
@@ -61,7 +64,7 @@ val presentationModule = module {
     viewModelOf(::WelcomeViewModel)
     viewModelOf(::ConsoleSelectionViewModel)
     viewModelOf(::ProfileCreationViewModel)
-    viewModel { AuthViewModel(get<LoginUseCase>()) }
+    viewModel { AuthViewModel(get<LoginUseCase>(), get<RegisterUseCase>(), get<GetRegistrationConsolesUseCase>()) }
 
     viewModel { HomeViewModel(get(), get(), get()) }
     viewModel { SearchViewModel(get(), get()) }
@@ -88,6 +91,7 @@ val presentationModule = module {
     viewModel {
         ExchangeViewModel(
             get<GetCatalogCopiesUseCase>(),
+            get<GetMatchCopiesUseCase>(),
             get<GetLibraryComparisonUseCase>(),
             get<GetCurrentUserNameUseCase>(),
             get<ProposeExchangeUseCase>(),

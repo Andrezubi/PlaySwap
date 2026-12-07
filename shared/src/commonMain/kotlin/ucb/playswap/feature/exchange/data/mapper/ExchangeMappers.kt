@@ -12,15 +12,20 @@ internal fun CopyDto.toDomain(): Copy = Copy(
     ownerId = ownerId,
     ownerName = ownerName,
     title = title,
-    console = console
+    console = console,
+    matchType = matchType
 )
 
-internal fun ComparisonDto.toDomain(): Comparison = Comparison(
-    target = target.toDomain(),
-    ownWishlist = ownWishlist,
-    theirWishlist = theirWishlist,
-    compatibility = compatibility
-)
+internal fun ComparisonDto.toDomain(): Comparison {
+    val targetDomain = target.toDomain()
+    return Comparison(
+        target = targetDomain,
+        ownWishlist = ownWishlist,
+        theirWishlist = theirWishlist,
+        compatibility = compatibility,
+        theirCopies = theirCopies.map { it.toDomain() }.ifEmpty { listOf(targetDomain) }
+    )
+}
 
 internal fun ExchangeDto.toDomain(): ExchangeRow = ExchangeRow(
     id = id,

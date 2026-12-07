@@ -7,6 +7,7 @@ import ucb.playswap.feature.exchange.data.dto.ProposalDto
 
 interface ExchangeRemoteDataSource {
     suspend fun fetchCopies(mine: Boolean, query: String, console: String?): List<CopyDto>
+    suspend fun fetchMatches(query: String, console: String?): List<CopyDto>
     suspend fun fetchComparison(id: Long): ComparisonDto
     suspend fun fetchCurrentName(): String
     suspend fun propose(proposal: ProposalDto)

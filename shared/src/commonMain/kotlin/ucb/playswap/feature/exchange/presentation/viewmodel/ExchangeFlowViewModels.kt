@@ -29,11 +29,16 @@ data class MatchDetailState(
     val error: Failure? = null,
     val target: Copy? = null,
     val comparison: Comparison? = null,
-    val copies: List<Copy> = emptyList()
+    val copies: List<Copy> = emptyList(),
+    val theirCopies: List<Copy> = emptyList(),
+    val offered: Set<Long> = emptySet(),
+    val requested: Set<Long> = emptySet()
 )
 
 sealed interface MatchDetailEvent {
     data class OnLoad(val gameId: Long) : MatchDetailEvent
+    data class OnSelectOffered(val id: Long) : MatchDetailEvent
+    data class OnSelectRequested(val id: Long) : MatchDetailEvent
     data object OnRequestSwap : MatchDetailEvent
     data object OnNavigateChat : MatchDetailEvent
     data object OnBack : MatchDetailEvent
@@ -41,7 +46,7 @@ sealed interface MatchDetailEvent {
 
 sealed interface MatchDetailEffect {
     data object NavigateBack : MatchDetailEffect
-    data object NavigateToRequestSwap : MatchDetailEffect
+    data class NavigateToRequestSwap(val offeredId: Long?, val requestedId: Long?) : MatchDetailEffect
     data class NavigateToChat(val peerId: Long) : MatchDetailEffect
 }
 
@@ -61,8 +66,15 @@ class MatchDetailViewModel(
     fun onEvent(event: MatchDetailEvent) {
         when (event) {
             is MatchDetailEvent.OnLoad -> load(event.gameId)
+            is MatchDetailEvent.OnSelectOffered -> if (!state.value.busy) {
+                mutable.update { it.copy(offered = setOf(event.id)) }
+            }
+            is MatchDetailEvent.OnSelectRequested -> if (!state.value.busy) {
+                mutable.update { it.copy(requested = setOf(event.id)) }
+            }
             MatchDetailEvent.OnRequestSwap -> viewModelScope.launch {
-                mutableEffects.emit(MatchDetailEffect.NavigateToRequestSwap)
+                val s = state.value
+                mutableEffects.emit(MatchDetailEffect.NavigateToRequestSwap(s.offered.firstOrNull(), s.requested.firstOrNull()))
             }
             MatchDetailEvent.OnNavigateChat -> {
                 state.value.target?.let { target ->
@@ -79,17 +91,26 @@ class MatchDetailViewModel(
 
     private fun load(gameId: Long) {
         loadJob?.cancel()
-        mutable.update { it.copy(busy = true, error = null, target = null, comparison = null, copies = emptyList()) }
+        mutable.update {
+            it.copy(
+                busy = true, error = null, target = null, comparison = null,
+                copies = emptyList(), theirCopies = emptyList(), offered = emptySet(), requested = emptySet()
+            )
+        }
         loadJob = viewModelScope.launch {
             try {
                 val comparison = getLibraryComparisonUseCase(gameId)
                 val own = getCatalogCopiesUseCase(mine = true)
+                val theirCopies = comparison.theirCopies.ifEmpty { listOf(comparison.target) }
                 mutable.update {
                     it.copy(
                         busy = false,
                         target = comparison.target,
                         comparison = comparison,
                         copies = own,
+                        theirCopies = theirCopies,
+                        offered = own.take(1).map(Copy::id).toSet(),
+                        requested = setOf(comparison.target.id),
                         error = null
                     )
                 }

@@ -16,8 +16,8 @@ import kotlinx.coroutines.launch
 import ucb.playswap.core.network.ApiFailure
 import ucb.playswap.core.network.Failure
 import ucb.playswap.feature.exchange.domain.model.Copy
-import ucb.playswap.feature.exchange.domain.usecase.GetCatalogCopiesUseCase
 import ucb.playswap.feature.exchange.domain.usecase.GetCurrentUserNameUseCase
+import ucb.playswap.feature.exchange.domain.usecase.GetMatchCopiesUseCase
 import ucb.playswap.feature.notification.domain.usecase.GetUnreadNotificationsCountUseCase
 
 data class HomeState(
@@ -41,7 +41,7 @@ sealed interface HomeEffect {
 }
 
 class HomeViewModel(
-    private val getCatalogCopiesUseCase: GetCatalogCopiesUseCase,
+    private val getMatchCopiesUseCase: GetMatchCopiesUseCase,
     private val getCurrentUserNameUseCase: GetCurrentUserNameUseCase,
     private val getUnreadNotificationsCountUseCase: GetUnreadNotificationsCountUseCase
 ) : ViewModel() {
@@ -86,7 +86,7 @@ class HomeViewModel(
         loadJob = viewModelScope.launch {
             try {
                 val name = getCurrentUserNameUseCase()
-                val copies = getCatalogCopiesUseCase(mine = false, query = "", console = null)
+                val copies = getMatchCopiesUseCase(query = "", console = null)
                 mutable.update { it.copy(busy = false, copies = copies, name = name, error = null) }
             } catch (e: CancellationException) {
                 throw e

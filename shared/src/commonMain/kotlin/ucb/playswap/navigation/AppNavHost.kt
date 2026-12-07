@@ -14,9 +14,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import org.koin.compose.viewmodel.koinViewModel
 import ucb.playswap.core.theme.PlaySwapTheme
-import ucb.playswap.feature.auth.presentation.screen.ConsoleSelectionScreen
 import ucb.playswap.feature.auth.presentation.screen.LoginScreen
-import ucb.playswap.feature.auth.presentation.screen.ProfileCreationScreen
+import ucb.playswap.feature.auth.presentation.screen.RegistrationConsoleSelectionScreen
+import ucb.playswap.feature.auth.presentation.screen.RegistrationProfileScreen
 import ucb.playswap.feature.auth.presentation.screen.SplashScreen
 import ucb.playswap.feature.auth.presentation.screen.WelcomeScreen
 import ucb.playswap.feature.auth.presentation.viewmodel.AppSessionEvent
@@ -97,14 +97,32 @@ fun AppNavHost(
                 )
             }
             composable<NavRoute.ConsoleSelection> {
-                ConsoleSelectionScreen(
-                    onConsoleSelected = { navController.navigate(NavRoute.ProfileCreation) }
+                RegistrationConsoleSelectionScreen(
+                    onContinue = { consoleIds ->
+                        navController.navigate(
+                            NavRoute.ProfileCreation(consoleIds = consoleIds.joinToString(","))
+                        ) {
+                            launchSingleTop = true
+                        }
+                    }
                 )
             }
-            composable<NavRoute.ProfileCreation> {
-                ProfileCreationScreen(
+            composable<NavRoute.ProfileCreation> { backStackEntry ->
+                val route = backStackEntry.toRoute<NavRoute.ProfileCreation>()
+                val selectedConsoleIds = route.consoleIds
+                    .split(",")
+                    .mapNotNull { it.toLongOrNull() }
+                    .filter { it in 1L..4294967295L }
+                    .distinct()
+                RegistrationProfileScreen(
+                    consoleIds = selectedConsoleIds,
                     onProfileCreated = {
-                        navController.navigate(NavRoute.Login) { popUpTo<NavRoute.Welcome> { inclusive = true } }
+                        navController.navigate(NavRoute.Login) {
+                            popUpTo(navController.graph.id) {
+                                inclusive = false
+                            }
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -122,7 +140,9 @@ fun AppNavHost(
                 MatchDetailScreen(
                     gameId = route.gameId,
                     onBack = { navController.popBackStack() },
-                    onRequestSwap = { navController.navigate(NavRoute.RequestForm(route.gameId)) },
+                    onRequestSwap = { offeredId, requestedId ->
+                        navController.navigate(NavRoute.RequestForm(route.gameId, offeredId, requestedId))
+                    },
                     onNavigateChat = { peer -> navController.navigate(NavRoute.Chat(peerId = peer)) }
                 )
             }
@@ -139,7 +159,9 @@ fun AppNavHost(
                 RequestFormScreen(
                     gameId = route.gameId,
                     onBack = { navController.popBackStack() },
-                    onSubmitRequest = { navController.navigate(NavRoute.RequestSent) }
+                    onSubmitRequest = { navController.navigate(NavRoute.RequestSent) },
+                    initialOfferedId = route.offeredId,
+                    initialRequestedId = route.requestedId
                 )
             }
             composable<NavRoute.RequestSent> {

@@ -22,6 +22,9 @@ class RestExchanges(
     override suspend fun copies(mine: Boolean, query: String, console: String?): List<Copy> =
         remoteDataSource.fetchCopies(mine, query, console).map { it.toDomain() }
 
+    override suspend fun matches(query: String, console: String?): List<Copy> =
+        remoteDataSource.fetchMatches(query, console).map { it.toDomain() }
+
     override suspend fun comparison(id: Long): Comparison =
         remoteDataSource.fetchComparison(id).toDomain()
 

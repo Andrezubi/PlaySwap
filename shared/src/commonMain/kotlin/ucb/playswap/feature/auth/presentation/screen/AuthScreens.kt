@@ -265,6 +265,7 @@ fun LoginScreen(
             when (effect) {
                 AuthEffect.NavigateToHome -> onLoginSuccess()
                 AuthEffect.NavigateToRegister -> onNavigateToRegister()
+                is AuthEffect.RegistrationSuccess -> Unit
             }
         }
     }

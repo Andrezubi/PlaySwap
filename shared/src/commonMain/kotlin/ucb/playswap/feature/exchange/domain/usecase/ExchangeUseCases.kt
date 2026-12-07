@@ -13,6 +13,11 @@ class GetCatalogCopiesUseCase(private val repository: ExchangeRepository) {
         repository.copies(mine, query, console)
 }
 
+class GetMatchCopiesUseCase(private val repository: ExchangeRepository) {
+    suspend operator fun invoke(query: String = "", console: String? = null): List<Copy> =
+        repository.matches(query, console)
+}
+
 class GetLibraryComparisonUseCase(private val repository: ExchangeRepository) {
     suspend operator fun invoke(id: Long): Comparison = try {
         repository.comparison(id)

@@ -27,6 +27,7 @@ import ucb.playswap.feature.exchange.domain.usecase.GetCatalogCopiesUseCase
 import ucb.playswap.feature.exchange.domain.usecase.GetCurrentUserNameUseCase
 import ucb.playswap.feature.exchange.domain.usecase.GetExchangesUseCase
 import ucb.playswap.feature.exchange.domain.usecase.GetLibraryComparisonUseCase
+import ucb.playswap.feature.exchange.domain.usecase.GetMatchCopiesUseCase
 import ucb.playswap.feature.exchange.domain.usecase.ProposeExchangeUseCase
 import ucb.playswap.feature.exchange.domain.usecase.RejectExchangeUseCase
 
@@ -35,8 +36,10 @@ data class ExchangeState(
     val changingExchange: Boolean = false,
     val error: Failure? = null,
     val copies: List<Copy> = emptyList(),
+    val theirCopies: List<Copy> = emptyList(),
     val target: Copy? = null,
     val offered: Set<Long> = emptySet(),
+    val requested: Set<Long> = emptySet(),
     val comparison: Comparison? = null,
     val name: String = "",
     val parameters: AppParameters = CompiledConfig.defaults,
@@ -48,8 +51,14 @@ data class ExchangeState(
 sealed interface ExchangeEvent {
     data object OnRefreshParameters : ExchangeEvent
     data class OnLoadCatalog(val query: String, val includeName: Boolean = false, val console: String? = null) : ExchangeEvent
-    data class OnLoadForm(val id: Long) : ExchangeEvent
+    data class OnLoadMatches(val query: String = "", val includeName: Boolean = false, val console: String? = null) : ExchangeEvent
+    data class OnLoadForm(
+        val id: Long,
+        val initialOfferedId: Long? = null,
+        val initialRequestedId: Long? = null
+    ) : ExchangeEvent
     data class OnToggleOffered(val id: Long) : ExchangeEvent
+    data class OnSelectRequested(val id: Long) : ExchangeEvent
     data class OnSelectDuration(val days: Int) : ExchangeEvent
     data object OnOpenCustomDuration : ExchangeEvent
     data object OnDismissCustomDuration : ExchangeEvent
@@ -66,6 +75,7 @@ sealed interface ExchangeEffect {
 
 class ExchangeViewModel(
     private val getCatalogCopiesUseCase: GetCatalogCopiesUseCase,
+    private val getMatchCopiesUseCase: GetMatchCopiesUseCase,
     private val getLibraryComparisonUseCase: GetLibraryComparisonUseCase,
     private val getCurrentUserNameUseCase: GetCurrentUserNameUseCase,
     private val proposeExchangeUseCase: ProposeExchangeUseCase,
@@ -81,6 +91,7 @@ class ExchangeViewModel(
         remoteConfig: RemoteConfigRepository
     ) : this(
         GetCatalogCopiesUseCase(repository),
+        GetMatchCopiesUseCase(repository),
         GetLibraryComparisonUseCase(repository),
         GetCurrentUserNameUseCase(repository),
         ProposeExchangeUseCase(repository),
@@ -111,8 +122,10 @@ class ExchangeViewModel(
         when (event) {
             ExchangeEvent.OnRefreshParameters -> refreshParametersInternal()
             is ExchangeEvent.OnLoadCatalog -> catalogInternal(event.query, event.includeName, event.console)
-            is ExchangeEvent.OnLoadForm -> loadFormInternal(event.id)
+            is ExchangeEvent.OnLoadMatches -> matchesInternal(event.query, event.includeName, event.console)
+            is ExchangeEvent.OnLoadForm -> loadFormInternal(event.id, event.initialOfferedId, event.initialRequestedId)
             is ExchangeEvent.OnToggleOffered -> selectInternal(event.id)
+            is ExchangeEvent.OnSelectRequested -> selectRequested(event.id)
             is ExchangeEvent.OnSelectDuration -> durationInternal(event.days)
             ExchangeEvent.OnOpenCustomDuration -> mutable.update { it.copy(showCustomDatePicker = true) }
             ExchangeEvent.OnDismissCustomDuration -> mutable.update { it.copy(showCustomDatePicker = false) }
@@ -127,7 +140,10 @@ class ExchangeViewModel(
     fun refreshParameters() = onEvent(ExchangeEvent.OnRefreshParameters)
     fun catalog(query: String, includeName: Boolean = false, console: String? = null) =
         onEvent(ExchangeEvent.OnLoadCatalog(query, includeName, console))
-    fun loadForm(id: Long) = onEvent(ExchangeEvent.OnLoadForm(id))
+    fun matches(query: String = "", includeName: Boolean = false, console: String? = null) =
+        onEvent(ExchangeEvent.OnLoadMatches(query, includeName, console))
+    fun loadForm(id: Long, initialOfferedId: Long? = null, initialRequestedId: Long? = null) =
+        onEvent(ExchangeEvent.OnLoadForm(id, initialOfferedId, initialRequestedId))
     fun select(id: Long) = onEvent(ExchangeEvent.OnToggleOffered(id))
     fun duration(days: Int) = onEvent(ExchangeEvent.OnSelectDuration(days))
     fun submit() = onEvent(ExchangeEvent.OnSubmit)
@@ -171,23 +187,50 @@ class ExchangeViewModel(
         mutable.update { it.copy(copies = copies, name = name) }
     }
 
-    private fun loadFormInternal(id: Long) = runLoad {
-        mutable.update { it.copy(target = null, comparison = null, copies = emptyList(), offered = emptySet()) }
+    private fun matchesInternal(query: String, includeName: Boolean, console: String?) = runLoad {
+        val name = if (includeName) getCurrentUserNameUseCase() else state.value.name
+        val copies = getMatchCopiesUseCase(query, console)
+        mutable.update { it.copy(copies = copies, name = name) }
+    }
+
+    private fun loadFormInternal(
+        id: Long,
+        initialOfferedId: Long? = null,
+        initialRequestedId: Long? = null
+    ) = runLoad {
+        mutable.update {
+            it.copy(
+                target = null, theirCopies = emptyList(), comparison = null,
+                copies = emptyList(), offered = emptySet(), requested = emptySet()
+            )
+        }
         val comparison = getLibraryComparisonUseCase(id)
         val own = getCatalogCopiesUseCase(true)
+        val theirCopies = comparison.theirCopies.ifEmpty { listOf(comparison.target) }
+        val offeredId = initialOfferedId?.takeIf { candidate -> own.any { it.id == candidate } }
+            ?: own.firstOrNull()?.id
+        val requestedId = initialRequestedId?.takeIf { candidate -> theirCopies.any { it.id == candidate } }
+            ?: comparison.target.id
         mutable.update {
             it.copy(
                 target = comparison.target,
+                theirCopies = theirCopies,
                 comparison = comparison,
                 copies = own,
-                offered = own.take(1).map(Copy::id).toSet()
+                offered = offeredId?.let(::setOf) ?: emptySet(),
+                requested = setOf(requestedId)
             )
         }
     }
 
     private fun selectInternal(id: Long) {
         if (state.value.busy) return
-        mutable.update { it.copy(offered = if (id in it.offered) it.offered - id else it.offered + id) }
+        mutable.update { it.copy(offered = setOf(id)) }
+    }
+
+    fun selectRequested(id: Long) {
+        if (state.value.busy) return
+        mutable.update { it.copy(requested = setOf(id)) }
     }
 
     private fun durationInternal(days: Int) {
@@ -207,7 +250,7 @@ class ExchangeViewModel(
     private fun submitInternal() = write {
         val form = state.value
         val target = form.target ?: throw ApiFailure(Failure.Validation)
-        val proposal = Proposal(target.ownerId, form.offered.toList(), listOf(target.id), form.days)
+        val proposal = Proposal(target.ownerId, form.offered.toList(), form.requested.toList(), form.days)
         proposeExchangeUseCase(proposal)
         submitted.emit(Unit)
         mutableEffects.emit(ExchangeEffect.Submitted)

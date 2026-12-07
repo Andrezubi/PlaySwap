@@ -93,7 +93,10 @@ fun HomeFeedScreen(
     val spacing = PlaySwapDsTheme.spacing
     val shapes = PlaySwapDsTheme.shapes
 
-    LaunchedEffect(vm) { vm.onEvent(HomeEvent.OnLoad) }
+    LifecycleResumeEffect(vm) {
+        vm.onEvent(HomeEvent.OnLoad)
+        onPauseOrDispose { }
+    }
     LaunchedEffect(vm, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             vm.pollUnreadNotifications()
@@ -200,7 +203,7 @@ fun HomeFeedScreen(
             item {
                 LoadStatus(state.busy, state.error) { vm.onEvent(HomeEvent.OnRetry) }
                 if (!state.busy && state.error == null && state.copies.isEmpty()) {
-                    Text(stringResource(Res.string.empty_copies))
+                    Text(stringResource(Res.string.empty_matches), color = colors.onSurfaceVariant)
                 }
             }
             items(state.copies, key = { it.id }) { copy ->
@@ -214,9 +217,22 @@ fun HomeFeedScreen(
                             PersonIcon(Modifier.size(40.dp), colors.secondary)
                             Text(
                                 copy.ownerName,
-                                Modifier.padding(start = 10.dp),
+                                Modifier.weight(1f).padding(start = 10.dp),
                                 fontWeight = FontWeight.Bold
                             )
+                            copy.matchType?.let { type ->
+                                val isTotal = type == "Total"
+                                val accent = if (isTotal) colors.secondary else colors.primary
+                                Surface(shape = shapes.small, color = accent.copy(alpha = 0.15f)) {
+                                    Text(
+                                        stringResource(if (isTotal) Res.string.match_total else Res.string.match_partial),
+                                        Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accent
+                                    )
+                                }
+                            }
                         }
                         Spacer(Modifier.height(14.dp))
                         Text(stringResource(Res.string.available), fontSize = 11.sp)

@@ -84,15 +84,17 @@ fun RequestFormScreen(
     gameId: String,
     onBack: () -> Unit,
     onSubmitRequest: () -> Unit,
-    viewModel: ExchangeViewModel = koinViewModel()
+    viewModel: ExchangeViewModel = koinViewModel(),
+    initialOfferedId: Long? = null,
+    initialRequestedId: Long? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = PlaySwapDsTheme.colors
     val spacing = PlaySwapDsTheme.spacing
     val shapes = PlaySwapDsTheme.shapes
 
-    LaunchedEffect(gameId) {
-        viewModel.onEvent(ExchangeEvent.OnLoadForm(gameId.toLong()))
+    LaunchedEffect(gameId, initialOfferedId, initialRequestedId) {
+        viewModel.onEvent(ExchangeEvent.OnLoadForm(gameId.toLong(), initialOfferedId, initialRequestedId))
         viewModel.onEvent(ExchangeEvent.OnRefreshParameters)
     }
     LaunchedEffect(viewModel) {
@@ -160,36 +162,56 @@ fun RequestFormScreen(
                     onClick = { viewModel.onEvent(ExchangeEvent.OnOpenCustomDuration) }
                 )
             }
-            Spacer(Modifier.height(spacing.xLarge))
+            Spacer(Modifier.height(spacing.large))
             PrimaryCard(
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f),
                 shape = shapes.card
             ) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(spacing.large)) {
-                    Text(stringResource(Res.string.games_selected), fontSize = 11.sp)
                     state.target?.let { target ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Cover(target.title)
-                            Text(target.title, Modifier.padding(spacing.medium))
-                        }
-                    }
-                    Text(stringResource(Res.string.choose))
-                    state.copies.forEach { copy ->
-                        PrimaryChip(
-                            label = copy.title,
-                            selected = copy.id in state.offered,
-                            onClick = { viewModel.onEvent(ExchangeEvent.OnToggleOffered(copy.id)) }
+                        Text(
+                            stringResource(Res.string.choose_theirs, target.ownerName),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.primary
                         )
+                        Spacer(Modifier.height(6.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.medium), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            state.theirCopies.forEach { copy ->
+                                PrimaryChip(
+                                    label = copy.title,
+                                    selected = copy.id in state.requested,
+                                    onClick = { viewModel.onEvent(ExchangeEvent.OnSelectRequested(copy.id)) }
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(spacing.large))
+                    }
+                    Text(
+                        stringResource(Res.string.choose_yours),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.secondary
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.medium), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        state.copies.forEach { copy ->
+                            PrimaryChip(
+                                label = copy.title,
+                                selected = copy.id in state.offered,
+                                onClick = { viewModel.onEvent(ExchangeEvent.OnToggleOffered(copy.id)) }
+                            )
+                        }
                     }
                     if (!state.busy && state.copies.isEmpty()) Text(stringResource(Res.string.empty_copies))
                 }
             }
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(spacing.large))
             PrimaryButton(
                 label = stringResource(Res.string.submit),
                 onClick = { viewModel.onEvent(ExchangeEvent.OnSubmit) },
                 modifier = Modifier.testTag("proposal.submit"),
-                enabled = state.target != null && !state.busy && state.offered.isNotEmpty()
+                enabled = state.target != null && !state.busy && state.offered.isNotEmpty() && state.requested.isNotEmpty()
             )
             Spacer(modifier = Modifier.height(10.dp))
             PrimaryOutlinedButton(

@@ -5,8 +5,8 @@ JSON en camelCase. Los identificadores son enteros positivos sin signo. Fechas I
 | Método y ruta | Entrada | Respuesta |
 |---|---|---|
 | POST /auth/login | email, password | 200 {token,userId} |
-| GET /copies | scope=mine u others (por defecto), q y console opcionales | 200 página de copias disponibles con id, ownerId, ownerName, gameId, title, console |
-| GET /copies/{id}/comparison | copia disponible de otro usuario | 200 {target, ownWishlist, theirWishlist, compatibility}. Las listas contienen títulos del catálogo y el porcentaje usa la fórmula de decisions §3. |
+| GET /copies | scope=mine, others (por defecto) o matches (copias disponibles de juegos en la wishlist del JWT), q y console opcionales | 200 página de copias disponibles con id, ownerId, ownerName, gameId, title, console, matchType? (`Total` \| `Partial` cuando scope=matches) |
+| GET /copies/{id}/comparison | copia disponible de otro usuario | 200 {target, theirCopies, ownWishlist, theirWishlist, compatibility}. `theirCopies` contiene todas las copias disponibles del dueño; las listas contienen títulos del catálogo y el porcentaje usa la fórmula de decisions §3. |
 | GET /profile | JWT de la cuenta activa | 200 {name, rating, reviewCount, available, wished, completed, consoles[]} con nombres de consolas, principal primero |
 | GET /auth/me | sesión vigente | 200 {name} con el nombre del propio usuario |
 | GET /copies/{id} | ID de la copia | 200 copia disponible |

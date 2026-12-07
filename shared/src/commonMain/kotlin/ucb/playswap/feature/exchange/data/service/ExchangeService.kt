@@ -39,6 +39,15 @@ class ExchangeService(
         }.body<PageDto<CopyDto>>()
     }
 
+    override suspend fun fetchMatches(query: String, console: String?): List<CopyDto> = pages { page ->
+        client.get("copies") {
+            parameter("scope", "matches")
+            parameter("q", query)
+            console?.let { parameter("console", it) }
+            parameter("page", page)
+        }.body<PageDto<CopyDto>>()
+    }
+
     override suspend fun fetchComparison(id: Long): ComparisonDto = apiCall {
         client.get("copies/$id/comparison").body<ComparisonDto>()
     }

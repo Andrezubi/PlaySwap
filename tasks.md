@@ -1,6 +1,252 @@
 # Tasks.md
 # Refactorización integral de arquitectura, implementación MVVM-MVI y Design System
 
+---
+
+## Profile registration and interactive location picker
+
+### Implementation scope
+
+- [x] Add registration API contract.
+- [x] Add user registration endpoint.
+- [x] Add public console catalog endpoint.
+- [x] Validate user information and coordinates.
+- [x] Hash passwords using ASP.NET Core Identity.
+- [x] Persist users and selected consoles in a transaction.
+- [x] Add backend registration tests.
+- [ ] Verify functional Android registration.
+- [ ] Verify real console catalog in the Android application.
+- [ ] Verify interactive Leaflet map on Android.
+- [ ] Verify coordinate selection and confirmation.
+- [ ] Verify coordinate removal and cancellation.
+- [ ] Verify persistence from Android to MySQL.
+- [ ] Execute new frontend automated tests.
+- [ ] Execute regression tests.
+- [ ] Capture final evidence.
+
+| Criterio | Puntos | Estado | Evidencia de entrega |
+|---|---:|---|---|
+| Design System | 5 | Verified | Paletas Light/Dark en `PlaySwapTheme.kt`. Detalle, envío y confirmación usan el mismo `PlaySwapAction`. Formulario, tarjetas, encabezados y barra inferior reutilizan estilos. Capturas del APK en `docs/evidence/`. |
+| Figma mockups | 2 | Verified | Commit `24c5f38`, exportación oficial de 17 frames. 17 hashes SHA-256 cotejados. El inventario enlaza el original y compara login, búsqueda, detalle, solicitud, confirmación, activos y configuración con Android. |
+| Clean Architecture | 20 | Verified | Recorrido Compose → ViewModel → interfaz de dominio → repositorio REST → DTO y vuelta al estado. `Proposal.kt` valida copias/duración y calcula vencimiento. El dominio del recorrido carece de importaciones de UI, Firebase o Ktor. Rutas por acción en README. |
+| MVVM / MVI | 20 | Verified | Estado de solo lectura, recolección con ciclo de vida, guardas de envío y efectos de éxito. El error conserva el formulario. Las pruebas cubren doble toque, conflicto, cambio tardío de configuración y reapertura de bandeja. |
+| Koin | 5 | Verified | `DeliveryUiTest.applicationStartsWithTheDemoGraph` y ensayo de las dos cuentas con el grafo de `MainApplication`. Se resolvieron sesión, Ktor, Remote Config, repositorios y ViewModels en Android. |
+| Unit and UI tests | 18 | Verified | 13 host, 6 instrumentadas de rutina. Propuesta exitosa abre confirmación, el conflicto muestra error y conserva selección. 21 pruebas backend más integración MySQL portátil. Testcontainers se registra por separado. |
+| Firebase Remote Config | 5 | Verified | Compilado 7/**14**/30 con fallo inyectado. 21 seleccionado y enviado con parámetros inyectados. Firebase de `playswap-86ae5` devolvió **7**/15/30 con ambas claves de origen remoto. El formulario real mostró 15. Publicar 21 sigue siendo una acción opcional del administrador. |
+| Ktor REST | 5 | Verified | Andrés verificó el intercambio y reinicio en `ae0313f`. Se repitió con el APK, JWT, API .NET y MySQL 9.5.0 locales. Activos devolvió el mismo ID para los dos participantes. |
+| Internal or Firebase notifications | 5 | In progress | Camino interno verificado. Sofía recibió la propuesta y Mateo la aceptación, ambos marcaron leída y reabrieron. La prueba SQL también comprueba propiedad y lectura persistida. El equipo confirmó push del sistema. Registro de dispositivos en Firestore, envío FCM y punto de no leídas añadidos. Falta verificar la entrega real en Android. |
+| Localize resource management | 5 | In progress | Recursos ES/EN con las mismas claves y formatos. Configuración cambia el idioma, se traduce un evento existente y la preferencia se restaura tras reiniciar. Falta identificar con el docente la herramienta o integración «Localize» exigida. |
+| App demo | 10 | Verified | Guion de cuatro minutos, seed repetible y ensayo instrumentado de cinco etapas con dos cuentas y reinicios reales. Los comandos de MySQL, API, emulador y pruebas están en README. |
+
+### Database
+
+The approved database schema is preserved.
+
+The implementation reuses the existing User.Latitude
+and User.Longitude fields, both nullable and defined
+as DECIMAL(10,7).
+
+No schema extensions have been applied.
+
+### Observed backend results
+
+## 0. Discovery and baseline
+
+- [x] Inspect repo root, Git status, Gradle settings/catalog, Android config, source sets, dependency versions.
+- [ ] Inspect all files under `kotlin/ucb/playswap/` (DI, navigation, Ktor client, theme, feature stubs/screens).
+- [x] Determine whether a backend exists; create `backend/` only if absent.
+- [ ] Inspect `PlaySwap.pdf`; list screens/flows and note which match a deviation in `decisions.md` §1.
+- [ ] Locate the latest local SQL schema; diff against the supplied `SwapPlayDB` script. Confirm
+      `Exchange.StartDate/DueDate` are `DATETIME NULL` in the actual DB.
+- [x] Check `decisions.md` §6 approval statuses and record which extensions are approved.
+- [ ] Verify the MySQL EF Core provider supports .NET 10 + MySQL 9; record chosen package versions.
+- [x] Record baseline Android and backend build/test status.
+- [ ] Write a short dependency-aware plan in the status log.
+
+**Acceptance:** baseline recorded in the status log; conflicts (if any) reported, not silently resolved.
+
+## 1. Foundations
+
+### Backend
+- [x] ASP.NET Core Web API (.NET 10) with the project layout from AGENTS.md (if absent).
+- [ ] EF Core + verified MySQL provider; Swagger/OpenAPI with JWT auth scheme; DI; centralized error handling
+      (problem-details); logging with redaction; environment config; restrictive CORS.
+- [ ] Test project with Testcontainers `mysql:9` fixture (Docker required) and an in-process `WebApplicationFactory`.
+- [ ] Map all 13 tables (+ approved extensions) per AGENTS.md "Database / EF Core": reserved `User` and
+      `` `Condition` `` quoted, unsigned IDs, composite keys, unique keys, indexes, checks, defaults, delete
+      behaviors, UTC DATETIME.
+- [ ] Compare EF model against the actual DB; no renames, no destructive migrations.
+- [x] Seed script for `Console`, `Game`, `GameConsoleCompatibility` in `backend/seed/` (read-only catalog).
+- [x] Write `docs/api-contract.md` skeleton (conventions: pagination, errors, auth, timestamps).
+- [x] README: local setup, MySQL 9 config, required env vars (DB, JWT, Firebase), Swagger URL.
+
+### Mobile
+- [ ] Verify Ktor, kotlinx.serialization, Koin, ViewModel, StateFlow/SharedFlow, Navigation Compose, DataStore.
+- [ ] Centralize API base URL, JSON, timeouts, JWT attachment, error mapping (validation / unauthorized /
+      not-found / conflict / network / server) in `core/network`.
+- [ ] `SessionStorage` interface with Android Keystore-encrypted implementation; preferences via DataStore.
+- [ ] Leave `core/database` unused; confirm no Room usage for app data.
+- [ ] Android environment values (base URL) via build config; nothing secret committed.
+- [ ] Add string resources infrastructure for ES/EN and theme infrastructure for Light/Dark (screens fill in as
+      they are connected).
+
+**Acceptance:** backend builds, Swagger loads, EF mapping tests pass on MySQL 9 (constraints, composite keys,
+reserved names); Android builds; seed loads; no secrets in Git.
+
+## 2. Authentication and session
+
+### Backend
+- [ ] `POST /auth/register` (username, email, password, name, lastname required; optional neighborhood/biography
+      if approved). Unique username/email; password rules; `PasswordHasher<User>`.
+- [ ] `POST /auth/login` by **email**; JWT (issuer, audience, key, expiry from config).
+- [ ] JWT bearer auth; current-user resolution from claims; rate limiting on auth endpoints.
+- [ ] Tests: duplicate email/username, invalid credentials, hash verification, token validation (expired / wrong
+      issuer / wrong audience / bad signature), anonymous → 401.
+
+### Mobile
+- [ ] Connect Login and "Crea tu perfil" screens (with added email/username/password/apellido fields).
+- [ ] DTOs, domain models, repository, use cases, ViewModel states (loading, validation, error, success,
+      duplicate-submit guard).
+- [ ] Store token via `SessionStorage`; JWT attached centrally; logout clears session; handle 401 by returning to
+      login. No password recovery link.
+- [ ] ES/EN strings and both themes for these screens.
+- [ ] Tests: use cases, ViewModel states, mappers, error mapping, session storage contract.
+
+**Acceptance:** can register, log in, restart the app still logged in, log out; anonymous calls to protected
+endpoints return 401; all auth tests pass.
+
+## 3. Catalog, profile and consoles
+
+### Backend
+- [ ] `GET /consoles`, `GET /consoles/{id}`; `GET /games` (search by name, console filter, pagination, stable
+      order), `GET /games/{id}` (with compatible consoles).
+- [ ] `GET/PUT /profile` (own), `GET /users/{id}` (public view: no email, no coordinates).
+- [ ] `GET/POST/DELETE /profile/consoles`, `PUT /profile/consoles/{id}/primary`; exactly one primary when ≥1.
+- [ ] Profile photo upload `PUT /profile/picture` via the backend upload route (type/size/path/ownership checks,
+      old object deleted). Storage service behind an interface; test double for tests.
+- [ ] Tests: search/pagination, compatibility filter, ownership, primary-console invariant, upload validation.
+
+### Mobile
+- [ ] Connect console selection onboarding screen, profile, edit profile, console management.
+- [ ] Display photos from `pictureUrl`; fall back to bundled drawables; empty/loading/error states.
+- [ ] Profile stats row: Disponibles / Deseados / Completados (per `decisions.md`).
+- [ ] Tests: mappers, ViewModels, use cases.
+
+**Acceptance:** catalog and profile screens show real data; console changes persist; photo upload works and
+rejects invalid files; tests pass.
+
+## 4. Library and wishlist
+
+- [x] Backend `GET/POST/DELETE /library/copies` for the authenticated owner (`PUT` edit pending). Validate Game+Console
+      compatibility, `Condition` ∈ {Excellent, Good, Fair, Poor}, owner-editable `ListingStatus` ∈
+      {Available, Inactive} (`Reserved` y `Exchanged` los controla el intercambio activo).
+- [x] Block delete of copies in an `Accepted` exchange (409).
+- [ ] Copy photo upload (`PUT /library/copies/{id}/picture`), ownership enforced.
+- [x] Backend `GET/POST/DELETE /wishlist`; unique `(UserId, GameId)` → 409 on duplicate.
+- [x] Mobile: connect "Mis juegos" (Tengo / Busco tabs), add/remove copy, add/remove wishlist, catalog organized by console with search bar, Firebase image identifier resolution with bundled fallback.
+- [ ] Tests: validation, ownership/IDOR, duplicate wishlist, reserved-copy protection, upload failures, mappers,
+      ViewModels (unit/API/domain tests added; upload & MySQL integration tests pending).
+
+**Acceptance:** user can manage copies and wishlist end-to-end; another user's copy IDs return 404; tests pass.
+
+## 5. Discovery, search and home
+
+- [ ] Backend `GET /discovery/gamers` (console filter, distance filter, pagination, approximate distance, honors
+      `IsSearchable`, excludes self). Requires request coordinates for distance filtering; behavior without
+      location per `decisions.md` §3.
+- [ ] Backend `GET /games` search extended with "available with" info (who has an Available copy, console filter,
+      approximate distance when location sent).
+- [ ] Backend `GET /discovery/matches` (home) with compatibility % formula from `decisions.md` §3.
+- [ ] Backend `PUT /profile/location` (own coordinates; never returned to others).
+- [ ] Mobile: request location permission only when needed; handle denial and GPS unavailable; send coordinates
+      only for discovery; allow non-location search.
+- [ ] Mobile: connect Home ("Coincidencias cercanas"), Search (console chips, distance chips), library comparison
+      screen. Loading/empty/error/refresh states.
+- [ ] Tests: distance boundaries, rounding, filters, no-location behavior, compatibility formula, hidden users,
+      mappers, ViewModels.
+
+**Acceptance:** home and search show real data; no exact coordinates in any response (verified by a test);
+tests pass.
+
+## 6. Exchanges
+
+- [x] Backend `POST /exchanges` (proposal): proposer from claims; receiver ≠ proposer; ≥1 copy per side; each
+      copy `Available` and owned by the side offering it; no duplicate copies; `DueDate >= StartDate`; max
+      duration validated; finds or creates the conversation for the two participants; creates `ExchangeProposed` notification.
+- [ ] Backend `GET /exchanges?tab=pending|active|history` (paginated, participant-only), `GET /exchanges/{id}`.
+- [x] Backend `POST /exchanges/{id}/accept|reject|confirm-return` con permisos por participante.
+- [x] La aceptación bloquea y reserva todas las copias. La segunda confirmación libera todas y registra CompletedAt en la misma transacción.
+- [ ] Cancelación según `decisions.md` §2, fuera de esta revisión.
+- [ ] Notifications persisted for each transition.
+- [ ] Mobile: connect "Solicitar intercambio" (without the loan toggle), confirmation screen, Intercambios tabs
+      (Pendientes/Activos/Historial), exchange detail with the correct actions per role/status, "Marcar como
+      completado". Show remaining time only with `DueDate`; derived overdue indicator.
+- [ ] Remove the "Devolver préstamo" screen and its navigation route.
+- [ ] Tests: every allowed and forbidden transition, participant-only access, ownership of each side's copies,
+      date validation, concurrent Accept of two proposals sharing a copy (exactly one succeeds), copy release,
+      mappers, ViewModels.
+
+**Acceptance:** full proposal → accept → complete and reject/cancel flows work; concurrency test passes on
+MySQL 9; non-participants get 404.
+
+## 7. Chat
+
+- [x] Backend `GET /conversations`, `GET /conversations/{id}`, `POST /conversations/direct` (find-or-create for a
+      user pair, no duplicates), `GET /conversations/{id}/messages?beforeMessageId&limit`,
+      `POST /conversations/{id}/messages`, `POST /conversations/{id}/read`.
+- [x] Participant-only; sender from claims; message length validation; `NewMessage` notification; no message
+      content in logs.
+- [x] Mobile: connect chat (without meeting buttons / presence), history pagination, send, read state, polling
+      interval from Remote Config default, one-time effects via SharedFlow.
+- [x] Tests: membership/IDOR, pagination, duplicate-pair prevention, notification creation, mappers, ViewModels.
+
+**Acceptance:** two users can chat, history paginates, non-members get 404; tests pass.
+
+**Validación Android.** El registro al final recoge las pruebas Compose del chat y el recorrido de Mateo y Sofía en dos emuladores.
+
+## 8. Reviews
+
+- [ ] Backend `POST /exchanges/{id}/reviews`, `GET /users/{id}/reviews` (paginated).
+- [ ] Rules: exchange `Completed`; caller is a participant; reviewed user is the other participant; one per
+      reviewer/exchange (409); rating 1–5; recompute `User.Rating` in the same transaction;
+      `ReviewReceived` notification.
+- [ ] Mobile: connect the "¡Intercambio completado!" rating screen (quick-comment chips + optional comment) and
+      profile rating display.
+- [ ] Tests: eligibility, duplicates, invalid ratings, self-review, aggregate recomputation, ViewModels.
+
+**Acceptance:** review flow works after completion only; rating aggregate correct; tests pass.
+
+## 9. Notifications and FCM
+
+- [x] Choose the approved Firestore device registry instead of a MySQL schema change (see `decisions.md` §6).
+- [x] Registro Firestore y despacho FCM implementados con Firebase Admin. Verificación de entrega real pendiente.
+- [x] Verify `GET /notifications` (paginated) and `POST /notifications/{id}/read` against MySQL with both demo accounts.
+      The endpoints are wired. Unread count and mark-all-as-read remain pending.
+- [x] Open the inbox from the home bell. Verify that the receiver sees the proposal, the proposer sees the
+      acceptance, and a notification stays read after reopening the inbox.
+- [ ] Verify `PUT /devices/push` and `POST /devices/push/unregister` against Firestore with both demo users.
+- [ ] Firebase Admin SDK configured from environment secrets; dispatch after persisting the notification; push
+      failure never removes it; remove invalid tokens.
+- [ ] Mobile: FCM service + token refresh + backend registration (behind a platform abstraction); notification
+      list screen, unread badge, mark-as-read, safe deep navigation using `ReferenceId` per type.
+- [ ] Notification toggle in Settings registers/unregisters the device token.
+- [ ] Tests with Firebase doubles: persistence on push failure, invalid-token cleanup, ownership, unread count,
+      deep-link mapping.
+
+**Acceptance:** notifications are stored and listed; push dispatch verified with doubles; no credentials in Git.
+
+## 10. Remote Config
+
+- [x] Implement `RemoteConfigRepository` interface with Firebase implementation and compiled defaults
+      (parameters in `decisions.md` §7).
+- [x] Fetch/activate safely, validate values and use compiled defaults when Firebase is unavailable.
+- [x] Bind proposal chips, selected duration, custom duration ceiling and distance chip options to the repository.
+- [ ] Apply the configured default radius and polling interval when location search and REST chat are connected.
+- [ ] Backend independently enforces max radius/duration.
+- [x] Document parameters, defaults and Firebase publication steps in the README.
+- [x] Test parsing, validation, offline fallback and the submitted duration from the visible form.
+- [x] Capture a published Firebase change on the Android development app.
+
 ## 1. Objetivo general
 
 Realizar una refactorización arquitectónica completa de toda la aplicación Kotlin Multiplatform, siguiendo estrictamente las instrucciones, convenciones, tecnologías y estructuras definidas en `AGENTS.md`.
@@ -118,6 +364,68 @@ No limitarse a revisar algunos módulos o funcionalidades.
 ### 4.1. Revisar la estructura completa
 
 Identificar:
+
+| Windows command | Verified outcome |
+|---|---|
+| dotnet build backend/PlaySwap.slnx | Build succeeded. Initial xUnit2031 warning was addressed. |
+| dotnet test backend/PlaySwap.Tests/PlaySwap.Tests.csproj --filter "FullyQualifiedName~RegistrationTests&Category!=MySQL9" | 17 passed, 0 failed. |
+| dotnet test backend/PlaySwap.Tests/PlaySwap.Tests.csproj --filter "FullyQualifiedName~RegistrationTests&Category=MySQL9" | 1 passed, 0 failed. |
+
+MySQL integration verified registration, stored
+coordinates, password hashing, console relationships,
+duplicate account rejection and login.
+
+The integration test used an isolated MySQL 9 container.
+
+### Frontend verification
+
+| Verification | Result |
+|---|---|
+| Android assembly after second delivery | BUILD SUCCESSFUL, reported with cached tasks. |
+| Android assembly after map implementation | Pending |
+| RegistrationApiTest | 7 tests authored; execution pending |
+| RegistrationViewModelTest | 15 tests authored; execution pending |
+| LocationPickerTest | 15 tests authored; execution pending |
+| ProfileCreationUiTest | 6 tests authored; execution pending |
+| Existing frontend regression tests | Pending |
+| Live registration from Android | Pending |
+| MySQL coordinate verification from Android | Pending |
+
+### Academic rubric contribution
+
+This functionality contributes evidence to:
+
+- REST connectivity through Ktor.
+- Clean Architecture.
+- ViewModel and immutable UI state.
+- Unit and integration testing.
+- Compose UI testing.
+- Spanish and English localization.
+- Backend persistence using the approved MySQL schema.
+
+The existing eleven-criterion project checklist remains
+the authoritative rubric record.
+
+Do not close unrelated project criteria based solely
+on registration tests.
+
+### End-to-end evidence
+
+- Android device or emulator: pending
+- Android API level: pending
+- MySQL server version: pending
+- Registered test username: pending
+- Selected latitude: pending
+- Selected longitude: pending
+- Stored latitude: pending
+- Stored longitude: pending
+- Login result: pending
+- Screenshot references: pending
+- Commit references: pending
+
+### Documentation
+
+See [Profile registration and location picker](docs/profile-registration.md).
 
 - Todos los módulos del proyecto.
 - Todos los paquetes.
@@ -1027,3 +1335,61 @@ Conservar íntegramente la lógica funcional, el comportamiento, la UI, el backe
 Trabajar progresivamente, verificar cada funcionalidad y corregir los problemas arquitectónicos antes de continuar.
 
 **No declarar la tarea finalizada mientras existan funcionalidades sin migrar, pantallas que incumplan la arquitectura o componentes que estén creados pero no conectados.**
+
+La decisión anterior se invirtió. Hacia la izquierda se avanza y la nueva pestaña entra desde la derecha. Hacia la derecha se retrocede con la transición inversa. Pasó `.\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest :androidApp:assembleDebugAndroidTest --console=plain`. La fase instrumentada `swipeTabs` pasó en `emulator-5554` con la API local y confirmó Inicio → Buscar hacia la izquierda, Buscar → Inicio hacia la derecha, ambos límites, el orden, la selección por toque y el estado conservado.
+
+### Remaining limitations
+
+- iOS requires build and runtime verification on macOS.
+- The interactive map requires internet connectivity.
+- Address search and GPS auto-location are not implemented.
+- Profile picture upload is outside this registration scope.
+- Visual parity with the official design requires review.
+- Entity Framework boolean default warnings remain under
+  the existing backend configuration.
+
+
+## Profile Registration — Design System Integration
+
+The registration screens and interactive location
+picker were refactored to reuse the existing
+PlaySwap Design System.
+
+### Changes
+
+- [x] Remove independent registration color constants.
+- [x] Reuse MaterialTheme.colorScheme.
+- [x] Reuse MaterialTheme.typography.
+- [x] Reuse MaterialTheme.shapes.
+- [x] Reuse PlaySwapAction.
+- [x] Centralize registration form components.
+- [x] Centralize shared spacing tokens.
+- [x] Reuse official application icons.
+- [x] Apply the shared palette to Leaflet controls.
+- [x] Apply the shared palette to Android WebView.
+- [x] Apply the shared palette to iOS WKWebView.
+- [ ] Verify the Light theme on Android.
+- [ ] Verify the Dark theme on Android.
+- [ ] Verify visual consistency with Figma.
+- [ ] Execute regression tests.
+- [ ] Capture updated visual evidence.
+
+### Design System files
+
+- core/theme/PlaySwapTheme.kt
+- core/theme/PlaySwapAction.kt
+- core/theme/PlaySwapIcons.kt
+- core/theme/PlaySwapForm.kt
+- core/theme/FailureText.kt
+
+### Validation status
+
+Implementation provided.
+
+Build, automated tests and visual verification
+remain pending until actual results are recorded.
+
+No new dependencies or database schema changes.
+
+Existing localized resources are preserved.
+External Localize integration is unchanged.

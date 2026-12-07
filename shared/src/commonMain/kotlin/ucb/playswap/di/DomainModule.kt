@@ -2,9 +2,11 @@ package ucb.playswap.di
 
 import org.koin.dsl.module
 import ucb.playswap.core.config.domain.usecase.GetAppParametersUseCase
+import ucb.playswap.feature.auth.domain.usecase.GetRegistrationConsolesUseCase
 import ucb.playswap.feature.auth.domain.usecase.LoginUseCase
 import ucb.playswap.feature.auth.domain.usecase.LogoutUseCase
 import ucb.playswap.feature.auth.domain.usecase.ObserveSessionTokenUseCase
+import ucb.playswap.feature.auth.domain.usecase.RegisterUseCase
 import ucb.playswap.feature.auth.domain.usecase.RestoreSessionUseCase
 import ucb.playswap.feature.chat.domain.usecase.GetConversationUseCase
 import ucb.playswap.feature.chat.domain.usecase.GetConversationsPageUseCase
@@ -18,6 +20,7 @@ import ucb.playswap.feature.exchange.domain.usecase.GetCatalogCopiesUseCase
 import ucb.playswap.feature.exchange.domain.usecase.GetCurrentUserNameUseCase
 import ucb.playswap.feature.exchange.domain.usecase.GetExchangesUseCase
 import ucb.playswap.feature.exchange.domain.usecase.GetLibraryComparisonUseCase
+import ucb.playswap.feature.exchange.domain.usecase.GetMatchCopiesUseCase
 import ucb.playswap.feature.exchange.domain.usecase.ProposeExchangeUseCase
 import ucb.playswap.feature.exchange.domain.usecase.RejectExchangeUseCase
 import ucb.playswap.feature.game.domain.usecase.AddOwnedCopyUseCase
@@ -42,6 +45,8 @@ val domainModule = module {
     factory { GetAppParametersUseCase(get()) }
 
     factory { LoginUseCase(get()) }
+    factory { RegisterUseCase(get()) }
+    factory { GetRegistrationConsolesUseCase(get()) }
     factory { ObserveSessionTokenUseCase(get()) }
     factory { RestoreSessionUseCase(get()) }
     factory { LogoutUseCase(get()) }
@@ -54,6 +59,7 @@ val domainModule = module {
     factory { MarkConversationReadUseCase(get()) }
 
     factory { GetCatalogCopiesUseCase(get()) }
+    factory { GetMatchCopiesUseCase(get()) }
     factory { GetLibraryComparisonUseCase(get()) }
     factory { GetCurrentUserNameUseCase(get()) }
     factory { ProposeExchangeUseCase(get()) }

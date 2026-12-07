@@ -16,12 +16,14 @@ data class CopyDto(
     val ownerId: Long,
     val ownerName: String,
     val title: String,
-    val console: String
+    val console: String,
+    val matchType: String? = null
 )
 
 @Serializable
 data class ComparisonDto(
     val target: CopyDto,
+    val theirCopies: List<CopyDto> = emptyList(),
     val ownWishlist: List<String>,
     val theirWishlist: List<String>,
     val compatibility: Int

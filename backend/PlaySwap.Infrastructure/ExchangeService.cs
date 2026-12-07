@@ -26,11 +26,42 @@ public sealed class ExchangeService(SwapDb db, IPushDelivery? push = null) : IEx
     public async Task<Page<CopyDto>> Copies(uint actor, string scope, string? q, int page, int size, string? console = null)
     {
         var offset = Offset(page, size);
-        if (scope is not ("mine" or "others")) throw new RuleException(400, "Invalid scope.");
+        if (scope is not ("mine" or "others" or "matches")) throw new RuleException(400, "Invalid scope.");
         var query = AvailableCopies.Where(c => scope == "mine" ? c.OwnerId == actor : c.OwnerId != actor);
+        if (scope == "matches")
+        {
+            query = query.Where(c => db.Set<UserWishlist>().Any(w => w.UserId == actor && w.GameId == c.GameId));
+        }
         if (!string.IsNullOrWhiteSpace(console)) query = query.Where(c => c.Console == console);
         if (!string.IsNullOrWhiteSpace(q)) query = query.Where(c => c.Title.Contains(q.Trim()));
-        return new(await query.OrderBy(c => c.Id).Skip(offset).Take(size).ToListAsync(), page, size, await query.CountAsync());
+        var total = await query.CountAsync();
+        if (scope == "matches")
+        {
+            var matched = await query
+                .Select(c => new
+                {
+                    Copy = c,
+                    IsTotal = db.Set<GameCopy>().Any(myCopy =>
+                        myCopy.UserId == actor && myCopy.ListingStatus == "Available" &&
+                        db.Set<UserWishlist>().Any(pw => pw.UserId == c.OwnerId && pw.GameId == myCopy.GameId))
+                })
+                .OrderByDescending(x => x.IsTotal)
+                .ThenBy(x => x.Copy.Id)
+                .Skip(offset).Take(size)
+                .ToListAsync();
+            var items = matched.Select(x => new CopyDto
+            {
+                Id = x.Copy.Id,
+                OwnerId = x.Copy.OwnerId,
+                OwnerName = x.Copy.OwnerName,
+                GameId = x.Copy.GameId,
+                Title = x.Copy.Title,
+                Console = x.Copy.Console,
+                MatchType = x.IsTotal ? "Total" : "Partial"
+            }).ToList();
+            return new(items, page, size, total);
+        }
+        return new(await query.OrderBy(c => c.Id).Skip(offset).Take(size).ToListAsync(), page, size, total);
     }
 
     public async Task<CopyDto> Copy(uint id) => await AvailableCopies.SingleOrDefaultAsync(c => c.Id == id)
@@ -41,6 +72,7 @@ public sealed class ExchangeService(SwapDb db, IPushDelivery? push = null) : IEx
         var target = await Copy(id);
         if (target.OwnerId == actor) throw new RuleException(400, "Choose another participant.");
         var peer = target.OwnerId;
+        var theirCopies = await AvailableCopies.Where(c => c.OwnerId == peer).OrderBy(c => c.Id).ToArrayAsync();
         var wishes = await (from w in db.Set<UserWishlist>()
                             join g in db.Set<Game>() on w.GameId equals g.Id
                             where w.UserId == actor || w.UserId == peer
@@ -54,7 +86,7 @@ public sealed class ExchangeService(SwapDb db, IPushDelivery? push = null) : IEx
         var eligible = matches.Select(m => (m.UserId, m.GameId)).ToHashSet();
         var count = wishes.Count(w => eligible.Contains((w.UserId, w.GameId)));
         var percent = wishes.Count == 0 ? 0 : (int)Math.Round(100.0 * count / wishes.Count, MidpointRounding.AwayFromZero);
-        return new(target, wishes.Where(w => w.UserId == actor).Select(w => w.Name).ToArray(),
+        return new(target, theirCopies, wishes.Where(w => w.UserId == actor).Select(w => w.Name).ToArray(),
             wishes.Where(w => w.UserId == peer).Select(w => w.Name).ToArray(), percent);
     }
 
