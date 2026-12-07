@@ -289,3 +289,38 @@ fun ChatIcon(modifier: Modifier = Modifier, color: Color = Color.White) {
         drawLine(color, Offset(w * 0.30f, h * 0.50f), Offset(w * 0.57f, h * 0.50f), strokeWidth = 2.dp.toPx())
     }
 }
+
+@Composable
+fun EyeIcon(modifier: Modifier = Modifier, color: Color = Color.White) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = 2.dp.toPx()
+        val path = Path().apply {
+            moveTo(w * 0.1f, h * 0.5f)
+            quadraticBezierTo(w * 0.5f, h * 0.18f, w * 0.9f, h * 0.5f)
+            quadraticBezierTo(w * 0.5f, h * 0.82f, w * 0.1f, h * 0.5f)
+            close()
+        }
+        drawPath(path = path, color = color, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawCircle(color = color, radius = w * 0.18f, center = Offset(w * 0.5f, h * 0.5f), style = Stroke(width = stroke))
+    }
+}
+
+@Composable
+fun EyeOffIcon(modifier: Modifier = Modifier, color: Color = Color.White) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = 2.dp.toPx()
+        val path = Path().apply {
+            moveTo(w * 0.1f, h * 0.5f)
+            quadraticBezierTo(w * 0.5f, h * 0.18f, w * 0.9f, h * 0.5f)
+            quadraticBezierTo(w * 0.5f, h * 0.82f, w * 0.1f, h * 0.5f)
+            close()
+        }
+        drawPath(path = path, color = color, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawCircle(color = color, radius = w * 0.18f, center = Offset(w * 0.5f, h * 0.5f), style = Stroke(width = stroke))
+        drawLine(color = color, start = Offset(w * 0.18f, h * 0.82f), end = Offset(w * 0.82f, h * 0.18f), strokeWidth = stroke * 1.2f, cap = StrokeCap.Round)
+    }
+}

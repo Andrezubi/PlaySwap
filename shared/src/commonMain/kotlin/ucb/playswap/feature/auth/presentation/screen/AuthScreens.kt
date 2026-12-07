@@ -187,6 +187,7 @@ fun LoginScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var email by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) { viewModel.success.collect { onLoginSuccess() } }
 
@@ -252,8 +253,17 @@ fun LoginScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
                     value = pass,
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    visualTransformation = if (passwordVisible) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     onValueChange = { pass = it },
+                    trailingIcon = {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            if (passwordVisible) {
+                                EyeIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.secondary)
+                            } else {
+                                EyeOffIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    },
                     modifier = Modifier.testTag("login.password").fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(

@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.Constraints
@@ -115,6 +117,7 @@ object AndroidPush {
             else -> Res.string.inbox_other
         }
         val body = getString(messageRes)
+        val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
         context.getSystemService(NotificationManager::class.java)?.notify(
             item.id.toInt(),
@@ -122,7 +125,10 @@ object AndroidPush {
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle("PlaySwap")
                 .setContentText(body)
-                .setDefaults(NotificationCompat.DEFAULT_SOUND)
+                .setSound(soundUri)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
                 .setContentIntent(openApp)
                 .build()
@@ -131,9 +137,25 @@ object AndroidPush {
 
     private fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= 26) {
-            context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-                NotificationChannel(CHANNEL, "PlaySwap", NotificationManager.IMPORTANCE_DEFAULT)
-            )
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+
+            val channel = NotificationChannel(
+                CHANNEL,
+                "PlaySwap",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Notificaciones de PlaySwap"
+                setSound(soundUri, audioAttributes)
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 250, 250, 250)
+                enableLights(true)
+            }
+            manager.createNotificationChannel(channel)
         }
     }
 
