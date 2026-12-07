@@ -21,3 +21,19 @@ backend/**/bin/
 backend/**/obj/
 backend/.env
 backend/**/TestResults/
+# Visual Studio
+.vs/
+**/.vs/
+
+# Visual Studio generated files
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Build directories
+**/bin/
+**/obj/
+
+# Kotlin / Gradle
+.gradle/

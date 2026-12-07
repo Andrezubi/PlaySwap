@@ -267,3 +267,60 @@ fun StarIcon(modifier: Modifier = Modifier, color: Color = Color(0xFFFFD700)) {
         drawPath(path = path, color = color)
     }
 }
+
+
+@Composable
+fun ChatIcon(modifier: Modifier = Modifier, color: Color = Color.White) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val bubble = Path().apply {
+            moveTo(w * 0.15f, h * 0.15f)
+            lineTo(w * 0.85f, h * 0.15f)
+            lineTo(w * 0.85f, h * 0.70f)
+            lineTo(w * 0.40f, h * 0.70f)
+            lineTo(w * 0.20f, h * 0.90f)
+            lineTo(w * 0.20f, h * 0.70f)
+            lineTo(w * 0.15f, h * 0.70f)
+            close()
+        }
+        drawPath(bubble, color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawLine(color, Offset(w * 0.30f, h * 0.35f), Offset(w * 0.70f, h * 0.35f), strokeWidth = 2.dp.toPx())
+        drawLine(color, Offset(w * 0.30f, h * 0.50f), Offset(w * 0.57f, h * 0.50f), strokeWidth = 2.dp.toPx())
+    }
+}
+
+@Composable
+fun EyeIcon(modifier: Modifier = Modifier, color: Color = Color.White) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = 2.dp.toPx()
+        val path = Path().apply {
+            moveTo(w * 0.1f, h * 0.5f)
+            quadraticBezierTo(w * 0.5f, h * 0.18f, w * 0.9f, h * 0.5f)
+            quadraticBezierTo(w * 0.5f, h * 0.82f, w * 0.1f, h * 0.5f)
+            close()
+        }
+        drawPath(path = path, color = color, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawCircle(color = color, radius = w * 0.18f, center = Offset(w * 0.5f, h * 0.5f), style = Stroke(width = stroke))
+    }
+}
+
+@Composable
+fun EyeOffIcon(modifier: Modifier = Modifier, color: Color = Color.White) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = 2.dp.toPx()
+        val path = Path().apply {
+            moveTo(w * 0.1f, h * 0.5f)
+            quadraticBezierTo(w * 0.5f, h * 0.18f, w * 0.9f, h * 0.5f)
+            quadraticBezierTo(w * 0.5f, h * 0.82f, w * 0.1f, h * 0.5f)
+            close()
+        }
+        drawPath(path = path, color = color, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawCircle(color = color, radius = w * 0.18f, center = Offset(w * 0.5f, h * 0.5f), style = Stroke(width = stroke))
+        drawLine(color = color, start = Offset(w * 0.18f, h * 0.82f), end = Offset(w * 0.82f, h * 0.18f), strokeWidth = stroke * 1.2f, cap = StrokeCap.Round)
+    }
+}

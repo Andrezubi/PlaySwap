@@ -1,6 +1,7 @@
 package ucb.playswap.feature.notification.presentation
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -72,7 +73,7 @@ class NotificationViewModel(private val repository: NotificationRepository) : Vi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotificationsScreen(onBack: () -> Unit, vm: NotificationViewModel = koinViewModel()) {
+fun NotificationsScreen(onBack: () -> Unit, vm: NotificationViewModel = koinViewModel(), onOpenConversation: (Long) -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { if (vm.state.value.nextPage == 1) vm.loadMore() }
     Scaffold(topBar = {
@@ -92,9 +93,12 @@ fun NotificationsScreen(onBack: () -> Unit, vm: NotificationViewModel = koinView
                 val message = when (notification.type) {
                     "ExchangeProposed" -> Res.string.inbox_proposed
                     "ExchangeAccepted" -> Res.string.inbox_accepted
+                    "NewMessage" -> Res.string.inbox_new_message
                     else -> Res.string.inbox_other
                 }
-                ListItem(modifier = Modifier.testTag("inbox.item.${notification.id}"), headlineContent = { Text(stringResource(message)) }, trailingContent = {
+                ListItem(modifier = Modifier.testTag("inbox.item.${notification.id}").clickable(
+                    enabled = notification.type == "NewMessage" && notification.referenceId != null
+                ) { notification.referenceId?.let(onOpenConversation) }, headlineContent = { Text(stringResource(message)) }, trailingContent = {
                     if (!notification.read) {
                         TextButton(modifier = Modifier.testTag("inbox.read.${notification.id}"), enabled = !state.busy, onClick = { vm.markRead(notification.id) }) {
                             Text(stringResource(Res.string.inbox_read))

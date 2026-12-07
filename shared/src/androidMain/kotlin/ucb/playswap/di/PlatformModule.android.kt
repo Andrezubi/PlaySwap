@@ -24,6 +24,8 @@ actual fun platformModule(): Module = module {
     single {
         val ctx = get<Context>()
         val info = ctx.packageManager.getApplicationInfo(ctx.packageName, PackageManager.GET_META_DATA)
-        ApiEndpoint(info.metaData?.getString("ucb.playswap.API_URL").orEmpty())
+        val primary = info.metaData?.getString("ucb.playswap.API_URL").orEmpty()
+        val fallback = info.metaData?.getString("ucb.playswap.FALLBACK_API_URL")?.takeIf { it.isNotBlank() }
+        ApiEndpoint(primary, fallback)
     }
 }

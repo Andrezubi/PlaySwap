@@ -7,7 +7,7 @@ interface SessionStorage {
     suspend fun write(token: String?)
 }
 
-class ApiEndpoint(val url: String)
+class ApiEndpoint(val url: String, val fallbackUrl: String? = null)
 
 class Session(private val storage: SessionStorage) {
     private val lock = kotlinx.coroutines.sync.Mutex()

@@ -17,6 +17,7 @@ class NotificationUiTest {
         var read = false
         var pageRequests = 0
         val repo = object : NotificationRepository {
+            override suspend fun unreadCount() = 1
             override suspend fun page(number: Int): NotificationPage {
                 pageRequests++
                 return NotificationPage(listOf(NotificationItem(9, "ExchangeAccepted", read)), 1)

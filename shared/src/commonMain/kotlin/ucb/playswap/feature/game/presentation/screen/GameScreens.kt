@@ -1,5 +1,6 @@
 package ucb.playswap.feature.game.presentation.screen
 
+import ucb.playswap.navigation.mainTabSwipe
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -42,18 +43,105 @@ import ucb.playswap.feature.game.presentation.state.AddGameEffect
 import ucb.playswap.feature.game.presentation.state.MyGamesEffect
 import ucb.playswap.feature.game.presentation.viewmodel.AddGameViewModel
 import ucb.playswap.feature.game.presentation.viewmodel.MyGamesViewModel
-import ucb.playswap.feature.home.presentation.screen.PlaySwapBottomNav
 
 @Composable
 fun MatchDetailScreen(
     gameId: String,
     onBack: () -> Unit,
-    onRequestSwap: () -> Unit,
-    onNavigateChat: () -> Unit
+    onRequestSwap: (Long?, Long?) -> Unit,
+    onNavigateChat: (Long) -> Unit
 ) {
     val vm = koinViewModel<ExchangeViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
+    var openedWishlist by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
+    var openedCopiesMine by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(gameId) { vm.loadForm(gameId.toLong()) }
+    openedWishlist?.let { (title, games) ->
+        AlertDialog(
+            onDismissRequest = { openedWishlist = null },
+            title = { Text(title, fontWeight = FontWeight.Bold) },
+            text = {
+                if (games.isEmpty()) {
+                    Text(stringResource(Res.string.empty_wishlist), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(games) { gameTitle ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Cover(gameTitle, Modifier.size(40.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Text(gameTitle, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { openedWishlist = null }) {
+                    Text(stringResource(Res.string.close))
+                }
+            }
+        )
+    }
+    openedCopiesMine?.let { isMine ->
+        val copies = if (isMine) state.copies else state.theirCopies
+        val selectedId = if (isMine) state.offered.firstOrNull() else state.requested.firstOrNull()
+        val dialogTitle = if (isMine) {
+            stringResource(Res.string.yours)
+        } else {
+            stringResource(Res.string.theirs, state.target?.ownerName.orEmpty())
+        }
+        AlertDialog(
+            onDismissRequest = { openedCopiesMine = null },
+            title = { Text(dialogTitle, fontWeight = FontWeight.Bold) },
+            text = {
+                if (copies.isEmpty()) {
+                    Text(stringResource(Res.string.empty_copies), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(copies, key = { it.id }) { copy ->
+                            val selected = copy.id == selectedId
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        if (isMine) vm.select(copy.id) else vm.selectRequested(copy.id)
+                                        openedCopiesMine = null
+                                    }
+                                    .padding(vertical = 4.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = selected,
+                                    onClick = {
+                                        if (isMine) vm.select(copy.id) else vm.selectRequested(copy.id)
+                                        openedCopiesMine = null
+                                    }
+                                )
+                                Cover(copy.title, Modifier.size(40.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(copy.title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                    Text(copy.console, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { openedCopiesMine = null }) {
+                    Text(stringResource(Res.string.close))
+                }
+            }
+        )
+    }
     Scaffold(
         topBar = {
             Box(modifier = Modifier.statusBarsPadding()) {
@@ -90,12 +178,55 @@ fun MatchDetailScreen(
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(Res.string.yours), color = MaterialTheme.colorScheme.secondary)
                         if (state.copies.isEmpty()) Text(stringResource(Res.string.empty_copies))
-                        state.copies.firstOrNull()?.let { Cover(it.title); Text(it.title) }
+                        val previewCopy = state.copies.firstOrNull { it.id in state.offered } ?: state.copies.firstOrNull()
+                        previewCopy?.let {
+                            Card(
+                                modifier = Modifier.fillMaxWidth().clickable { openedCopiesMine = true },
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Cover(it.title)
+                                    Spacer(Modifier.width(8.dp))
+                                    Column {
+                                        Text(it.title, fontSize = 12.sp)
+                                        Text(it.console, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        if (state.copies.size > 1) {
+                                            Text(
+                                                stringResource(Res.string.wishlist_more, state.copies.size - 1),
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.secondary,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(Res.string.theirs, target.ownerName))
-                        Cover(target.title)
-                        Text(target.title)
+                        val theirPreview = state.theirCopies.firstOrNull { it.id in state.requested } ?: target
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { openedCopiesMine = false },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Cover(theirPreview.title)
+                                Spacer(Modifier.width(8.dp))
+                                Column {
+                                    Text(theirPreview.title, fontSize = 12.sp)
+                                    Text(theirPreview.console, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (state.theirCopies.size > 1) {
+                                        Text(
+                                            stringResource(Res.string.wishlist_more, state.theirCopies.size - 1),
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -105,10 +236,23 @@ fun MatchDetailScreen(
                         .forEach { (label, titles) ->
                             Column(Modifier.weight(1f)) {
                                 Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-                                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth().clickable { openedWishlist = label to titles },
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
                                     Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         titles.firstOrNull()?.let { Cover(it); Spacer(Modifier.width(8.dp)) }
-                                        Text(titles.firstOrNull() ?: stringResource(Res.string.empty_wishlist), fontSize = 12.sp)
+                                        Column {
+                                            Text(titles.firstOrNull() ?: stringResource(Res.string.empty_wishlist), fontSize = 12.sp)
+                                            if (titles.size > 1) {
+                                                Text(
+                                                    stringResource(Res.string.wishlist_more, titles.size - 1),
+                                                    fontSize = 11.sp,
+                                                    color = MaterialTheme.colorScheme.secondary,
+                                                    fontWeight = FontWeight.Medium
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -117,11 +261,15 @@ fun MatchDetailScreen(
             }
             Spacer(modifier = Modifier.weight(1f))
 
-            PlaySwapAction(stringResource(Res.string.request), onRequestSwap,
-                enabled = state.target != null && !state.busy && state.copies.isNotEmpty())
+            PlaySwapAction(
+                stringResource(Res.string.request),
+                { onRequestSwap(state.offered.firstOrNull(), state.requested.firstOrNull()) },
+                enabled = state.target != null && !state.busy && state.offered.isNotEmpty() && state.requested.isNotEmpty()
+            )
             Spacer(modifier = Modifier.height(12.dp))
             OutlinedButton(
-                onClick = onNavigateChat,
+                onClick = { state.target?.let { onNavigateChat(it.ownerId) } },
+                enabled = state.target != null && !state.busy,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(26.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -133,14 +281,7 @@ fun MatchDetailScreen(
 }
 
 @Composable
-fun MyGamesScreen(
-    onBack: () -> Unit,
-    onAddNewGame: (String) -> Unit,
-    onNavigateToHome: () -> Unit,
-    onNavigateToSearch: () -> Unit,
-    onNavigateToExchanges: () -> Unit,
-    onNavigateToProfile: () -> Unit
-) {
+fun MyGamesScreen(onAddNewGame: (String) -> Unit) {
     val vm = koinViewModel<MyGamesViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -198,19 +339,6 @@ fun MyGamesScreen(
                 }
             }
         },
-        bottomBar = {
-            PlaySwapBottomNav(
-                currentTab = 2,
-                onTabSelected = { tab ->
-                    when (tab) {
-                        0 -> onNavigateToHome()
-                        1 -> onNavigateToSearch()
-                        3 -> onNavigateToExchanges()
-                        4 -> onNavigateToProfile()
-                    }
-                }
-            )
-        },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { onAddNewGame(if (state.selectedTab == 0) "owned" else "wishlist") },
@@ -228,6 +356,7 @@ fun MyGamesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .mainTabSwipe()
                 .padding(horizontal = ScreenPadding)
         ) {
             if (state.busy) {

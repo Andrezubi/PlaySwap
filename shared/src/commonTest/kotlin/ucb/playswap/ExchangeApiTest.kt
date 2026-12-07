@@ -50,6 +50,28 @@ class ExchangeApiTest {
         assertEquals("test-session", restored.token.value)
     }
 
+    @Test fun decisionsUseTheSessionAndReadBackMyReturnMarker() = runTest {
+        val session = Session(Storage()).apply { save("participant") }
+        val paths = mutableListOf<String>()
+        val handler = MockEngine { request ->
+            assertEquals("Bearer participant", request.headers[HttpHeaders.Authorization])
+            paths += request.url.encodedPath
+            if (request.method == HttpMethod.Post) {
+                assertTrue(request.body is OutgoingContent.NoContent)
+                respond("", HttpStatusCode.NoContent)
+            } else respond("""{"page":1,"pageSize":20,"totalCount":1,"items":[{"id":4,"status":"Accepted",
+                "counterpart":"Sofia","offeredTitles":["A"],"requestedTitles":["B"],"canAccept":false,"returnConfirmedByMe":true}]}""",
+                headers = headers)
+        }
+        createHttpClient(ApiEndpoint("https://unit.test/"), session, handler).use {
+            val repository = RestExchanges(it)
+            repository.reject(3)
+            repository.confirmReturn(4)
+            assertTrue(repository.exchanges("active").single().returnConfirmedByMe)
+            assertEquals(listOf("/exchanges/3/reject", "/exchanges/4/confirm-return", "/exchanges"), paths)
+        }
+    }
+
     @Test fun expiredSessionIsClearedOnProtectedRequest() = runTest {
         val session = Session(Storage()).apply { save("expired") }
         val handler = MockEngine { respond("", HttpStatusCode.Unauthorized, headers) }
@@ -57,6 +79,35 @@ class ExchangeApiTest {
             val failure = assertFailsWith<ApiFailure> { RestExchanges(client).exchanges("active") }
             assertEquals(Failure.Unauthorized, failure.reason)
             assertNull(session.token.value)
+        }
+    }
+
+    @Test fun matchesAndComparisonParseMatchTypeAndTheirCopies() = runTest {
+        val session = Session(Storage()).apply { save("token") }
+        val handler = MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/copies" -> {
+                    assertEquals("matches", request.url.parameters["scope"])
+                    respond(
+                        """{"page":1,"pageSize":20,"totalCount":1,"items":[{"id":22,"ownerId":2,"ownerName":"Sofia","gameId":2,"title":"Elden Ring","console":"PS5","matchType":"Total"}]}""",
+                        HttpStatusCode.OK,
+                        headers
+                    )
+                }
+                "/copies/22/comparison" -> respond(
+                    """{"target":{"id":22,"ownerId":2,"ownerName":"Sofia","gameId":2,"title":"Elden Ring","console":"PS5"},"theirCopies":[{"id":22,"ownerId":2,"ownerName":"Sofia","gameId":2,"title":"Elden Ring","console":"PS5"},{"id":23,"ownerId":2,"ownerName":"Sofia","gameId":3,"title":"Hades","console":"PS5"}],"ownWishlist":["Elden Ring"],"theirWishlist":["God of War"],"compatibility":100}""",
+                    HttpStatusCode.OK,
+                    headers
+                )
+                else -> error(request.url.encodedPath)
+            }
+        }
+        createHttpClient(ApiEndpoint("https://unit.test/"), session, handler).use { client ->
+            val repo = RestExchanges(client)
+            val matched = repo.matches()
+            assertEquals("Total", matched.single().matchType)
+            val comparison = repo.comparison(22)
+            assertEquals(listOf(22L, 23L), comparison.theirCopies.map { it.id })
         }
     }
 }

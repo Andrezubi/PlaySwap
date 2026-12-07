@@ -1,6 +1,14 @@
 package ucb.playswap.feature.home.presentation.screen
 
+import ucb.playswap.navigation.mainTabSwipe
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import org.koin.compose.koinInject
+import ucb.playswap.feature.notification.domain.NotificationRepository
 import org.koin.compose.viewmodel.koinViewModel
 import org.jetbrains.compose.resources.stringResource
 import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangeViewModel
@@ -19,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
@@ -34,17 +43,30 @@ import playswap.shared.generated.resources.*
 import ucb.playswap.core.theme.*
 
 @Composable
-fun HomeFeedScreen(
-    onNavigateToNotifications: () -> Unit,
-    onNavigateToDetail: (String) -> Unit,
-    onNavigateToSearch: () -> Unit,
-    onNavigateToMyGames: () -> Unit,
-    onNavigateToExchanges: () -> Unit,
-    onNavigateToProfile: () -> Unit
-) {
-    val vm = koinViewModel<ExchangeViewModel>()
+fun HomeFeedScreen(onNavigateToNotifications: () -> Unit, onNavigateToDetail: (String) -> Unit) {
+    val vm = koinViewModel<ExchangeViewModel>(key = "home")
     val state by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(vm) { vm.catalog("", includeName = true) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(vm) {
+        vm.matches("", includeName = true)
+        onPauseOrDispose { }
+    }
+    val notifications = koinInject<NotificationRepository>()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var hasUnread by remember { mutableStateOf(false) }
+    LaunchedEffect(notifications, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                try {
+                    hasUnread = notifications.unreadCount() > 0
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // Retain the last known count until the API is reachable again.
+                }
+                delay(15_000)
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -70,35 +92,29 @@ fun HomeFeedScreen(
                             Text(state.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
                         }
                     }
-                    val notificationsLabel = stringResource(Res.string.inbox_title)
+                    val notificationsLabel = stringResource(if (hasUnread) Res.string.inbox_unread else Res.string.inbox_title)
                     IconButton(
                         onClick = onNavigateToNotifications,
                         modifier = Modifier.testTag("home.inbox").size(40.dp).clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .semantics { contentDescription = notificationsLabel }
                     ) {
-                        BellIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
+                        Box {
+                            BellIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
+                            if (hasUnread) {
+                                Box(Modifier.align(Alignment.TopEnd).size(7.dp)
+                                    .background(MaterialTheme.colorScheme.error, CircleShape)
+                                    .testTag("home.inbox.unread"))
+                            }
+                        }
                     }
                 }
             }
         },
-        bottomBar = {
-            PlaySwapBottomNav(
-                currentTab = 0,
-                onTabSelected = { tab ->
-                    when (tab) {
-                        1 -> onNavigateToSearch()
-                        2 -> onNavigateToMyGames()
-                        3 -> onNavigateToExchanges()
-                        4 -> onNavigateToProfile()
-                    }
-                }
-            )
-        },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxSize().padding(padding).mainTabSwipe().padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
@@ -110,8 +126,10 @@ fun HomeFeedScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
             item {
-                LoadStatus(state) { vm.catalog("", includeName = true) }
-                if (!state.busy && state.error == null && state.copies.isEmpty()) Text(stringResource(Res.string.empty_copies))
+                LoadStatus(state) { vm.matches("", includeName = true) }
+                if (!state.busy && state.error == null && state.copies.isEmpty()) {
+                    Text(stringResource(Res.string.empty_matches), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             items(state.copies, key = { it.id }) { copy ->
                 Card(modifier = Modifier.fillMaxWidth().clickable { onNavigateToDetail(copy.id.toString()) },
@@ -120,7 +138,20 @@ fun HomeFeedScreen(
                     Column(Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             PersonIcon(Modifier.size(40.dp), MaterialTheme.colorScheme.secondary)
-                            Text(copy.ownerName, Modifier.padding(start = 10.dp), fontWeight = FontWeight.Bold)
+                            Text(copy.ownerName, Modifier.weight(1f).padding(start = 10.dp), fontWeight = FontWeight.Bold)
+                            copy.matchType?.let { type ->
+                                val isTotal = type == "Total"
+                                val accent = if (isTotal) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+                                Surface(shape = RoundedCornerShape(8.dp), color = accent.copy(alpha = 0.15f)) {
+                                    Text(
+                                        stringResource(if (isTotal) Res.string.match_total else Res.string.match_partial),
+                                        Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accent
+                                    )
+                                }
+                            }
                         }
                         Spacer(Modifier.height(14.dp))
                         Text(stringResource(Res.string.available), fontSize = 11.sp)
@@ -158,9 +189,11 @@ fun PlaySwapBottomNav(
         containerColor = MaterialTheme.colorScheme.background,
         tonalElevation = 8.dp
     ) {
-        val items = listOf(Res.string.bottom_home, Res.string.bottom_search, Res.string.bottom_games, Res.string.bottom_exchanges, Res.string.bottom_profile)
+        val items = listOf(0 to Res.string.bottom_home, 1 to Res.string.bottom_search,
+            2 to Res.string.bottom_games, 3 to Res.string.bottom_exchanges,
+            5 to Res.string.bottom_chats, 4 to Res.string.bottom_profile)
 
-        items.forEachIndexed { index, item ->
+        items.forEach { (index, item) ->
             NavigationBarItem(
                 modifier = Modifier.testTag("nav.$index"),
                 selected = currentTab == index,
@@ -172,16 +205,24 @@ fun PlaySwapBottomNav(
                         1 -> SearchIcon(modifier = Modifier.size(22.dp), color = iconColor)
                         2 -> BookIcon(modifier = Modifier.size(22.dp), color = iconColor)
                         3 -> RepeatIcon(modifier = Modifier.size(22.dp), color = iconColor)
+                        5 -> ChatIcon(modifier = Modifier.size(22.dp), color = iconColor)
                         else -> PersonIcon(modifier = Modifier.size(22.dp), color = iconColor)
                     }
                 },
-                label = { Text(stringResource(item), fontSize = 11.sp) },
+                label = {
+                    androidx.compose.foundation.text.BasicText(
+                        stringResource(item), maxLines = 1, softWrap = false,
+                        style = LocalTextStyle.current.copy(color = LocalContentColor.current),
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                            minFontSize = 8.sp, maxFontSize = 11.sp, stepSize = 0.5.sp)
+                    )
+                },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.secondary,
                     selectedTextColor = MaterialTheme.colorScheme.secondary,
                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    indicatorColor = Color.Transparent
+                    indicatorColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.13f)
                 )
             )
         }
@@ -189,16 +230,9 @@ fun PlaySwapBottomNav(
 }
 
 @Composable
-fun SearchScreen(
-    onBack: () -> Unit,
-    onNavigateToDetail: (String) -> Unit,
-    onNavigateToHome: () -> Unit,
-    onNavigateToMyGames: () -> Unit,
-    onNavigateToExchanges: () -> Unit,
-    onNavigateToProfile: () -> Unit
-) {
-    var query by remember { mutableStateOf("") }
-    val vm = koinViewModel<ExchangeViewModel>()
+fun SearchScreen(onNavigateToDetail: (String) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val vm = koinViewModel<ExchangeViewModel>(key = "search")
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.refreshParameters() }
     val consoles = mapOf("PS5" to "PlayStation 5", "PS4" to "PlayStation 4", "Xbox" to "Xbox Series X", "Switch" to "Nintendo Switch")
@@ -206,8 +240,11 @@ fun SearchScreen(
         val number = if (km == km.toInt().toDouble()) km.toInt().toString() else km.toString()
         stringResource(Res.string.distance_km, number)
     }
-    var selectedFilter by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(query, selectedFilter) { vm.catalog(query, console = consoles[selectedFilter]) }
+    var selectedFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(query, selectedFilter) {
+        vm.catalog(query, console = consoles[selectedFilter])
+        onPauseOrDispose { }
+    }
 
     Scaffold(
         topBar = {
@@ -247,22 +284,9 @@ fun SearchScreen(
                 }
             }
         },
-        bottomBar = {
-            PlaySwapBottomNav(
-                currentTab = 1,
-                onTabSelected = { tab ->
-                    when (tab) {
-                        0 -> onNavigateToHome()
-                        2 -> onNavigateToMyGames()
-                        3 -> onNavigateToExchanges()
-                        4 -> onNavigateToProfile()
-                    }
-                }
-            )
-        },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(20.dp),
+        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).mainTabSwipe().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Text(stringResource(Res.string.results), fontSize = 11.sp)

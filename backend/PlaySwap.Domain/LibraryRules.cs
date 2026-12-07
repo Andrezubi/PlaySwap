@@ -22,7 +22,7 @@ public static class LibraryRules
 
     public static void RequireNotReserved(GameCopy copy, bool inAcceptedExchange)
     {
-        if (copy.ListingStatus == "Reserved" || inAcceptedExchange)
+        if (copy.ListingStatus is "Reserved" or "Exchanged" || inAcceptedExchange)
             throw new RuleException(409, "Copy is reserved in an active exchange.");
     }
 }
