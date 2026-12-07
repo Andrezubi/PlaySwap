@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<resources>
+
+    <string name="register_consoles_title">
+        Which consoles do you own?
+    </string>
+
+    <string name="register_consoles_description">
+        Select the platforms where you would like to exchange games.
+    </string>
+
+    <string name="register_primary_console">
+        Primary console
+    </string>
+
+    <string name="register_continue">
+        Continue
+    </string>
+
+    <string name="register_retry">
+        Try again
+    </string>
+
+    <string name="register_no_consoles">
+        No consoles are currently available.
+    </string>
+
+    <string name="register_profile_title">
+        Create your profile
+    </string>
+
+    <string name="register_profile_description">
+        Connect with your local gaming community.
+    </string>
+
+    <string name="register_profile_picture">
+        Profile picture
+    </string>
+
+    <string name="register_picture_later">
+        You can add a picture later.
+    </string>
+
+    <string name="register_username">
+        Username (3–30 characters)
+    </string>
+
+    <string name="register_name">
+        First name
+    </string>
+
+    <string name="register_lastname">
+        Last name
+    </string>
+
+    <string name="register_confirm_password">
+        Confirm password
+    </string>
+
+    <string name="register_password_mismatch">
+        Passwords do not match.
+    </string>
+
+    <string name="register_location">
+        Location (optional)
+    </string>
+
+    <string name="register_location_description">
+        Enter both coordinates or leave them empty.
+    </string>
+
+    <string name="register_latitude">
+        Latitude
+    </string>
+
+    <string name="register_longitude">
+        Longitude
+    </string>
+
+    <string name="register_location_invalid">
+        Enter a valid latitude and longitude.
+    </string>
+
+    <string name="register_biography">
+        Biography / What do you like to play?
+    </string>
+
+    <string name="register_create_profile">
+        Create profile
+    </string>
+
+</resources>
