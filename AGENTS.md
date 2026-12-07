@@ -37,9 +37,8 @@ Android is the graded platform. Keep shared code KMP-compatible.
   file or its official export and record the frames verified against the app.
 - Show an observable Firebase Remote Config change and test the compiled
   defaults when Firebase is unavailable.
-- Demonstrate a notification triggered by a real exchange event. While
-  `UserDevice` approval is pending, follow the in-app notification path in
-  `docs/decisions.md`. Verify whether the instructor also requires an Android
+- Demonstrate a notification triggered by a real exchange event. Register devices in Firestore through the authenticated backend. Keep the
+  inbox and read state in MySQL. Verify whether the instructor also requires an Android
   system notification before closing this criterion.
 - Move visible labels, errors, and notification messages into localized
   Spanish and English resources. Confirm whether the instructor requires
@@ -182,7 +181,7 @@ as UTC).
 
 ## Firebase
 
-- **FCM:** register/refresh/remove device tokens for the authenticated user (table in `docs/decisions.md` §6). The
+- **FCM:** register/refresh/remove device tokens for the authenticated user through Firestore (see `docs/decisions.md` §6). The
   `Notification` row is persisted before or alongside push dispatch; push failure never removes it. Remove invalid
   tokens when FCM reports them. Never log or expose tokens or credentials.
 - **Storage:** images go to Firebase Storage via authenticated backend upload; VARCHAR columns store stable object

@@ -1,6 +1,13 @@
 package ucb.playswap.feature.home.presentation.screen
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import org.koin.compose.koinInject
+import ucb.playswap.feature.notification.domain.NotificationRepository
 import org.koin.compose.viewmodel.koinViewModel
 import org.jetbrains.compose.resources.stringResource
 import ucb.playswap.feature.exchange.presentation.viewmodel.ExchangeViewModel
@@ -46,6 +53,23 @@ fun HomeFeedScreen(
     val vm = koinViewModel<ExchangeViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.catalog("", includeName = true) }
+    val notifications = koinInject<NotificationRepository>()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var hasUnread by remember { mutableStateOf(false) }
+    LaunchedEffect(notifications, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                try {
+                    hasUnread = notifications.unreadCount() > 0
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // Retain the last known count until the API is reachable again.
+                }
+                delay(15_000)
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -71,14 +95,21 @@ fun HomeFeedScreen(
                             Text(state.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
                         }
                     }
-                    val notificationsLabel = stringResource(Res.string.inbox_title)
+                    val notificationsLabel = stringResource(if (hasUnread) Res.string.inbox_unread else Res.string.inbox_title)
                     IconButton(
                         onClick = onNavigateToNotifications,
                         modifier = Modifier.testTag("home.inbox").size(40.dp).clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .semantics { contentDescription = notificationsLabel }
                     ) {
-                        BellIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
+                        Box {
+                            BellIcon(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onBackground)
+                            if (hasUnread) {
+                                Box(Modifier.align(Alignment.TopEnd).size(7.dp)
+                                    .background(MaterialTheme.colorScheme.error, CircleShape)
+                                    .testTag("home.inbox.unread"))
+                            }
+                        }
                     }
                 }
             }
@@ -181,7 +212,14 @@ fun PlaySwapBottomNav(
                         else -> PersonIcon(modifier = Modifier.size(22.dp), color = iconColor)
                     }
                 },
-                label = { Text(stringResource(item), fontSize = 11.sp) },
+                label = {
+                    androidx.compose.foundation.text.BasicText(
+                        stringResource(item), maxLines = 1, softWrap = false,
+                        style = LocalTextStyle.current.copy(color = LocalContentColor.current),
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                            minFontSize = 8.sp, maxFontSize = 11.sp, stepSize = 0.5.sp)
+                    )
+                },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.secondary,
                     selectedTextColor = MaterialTheme.colorScheme.secondary,
@@ -214,7 +252,10 @@ fun SearchScreen(
         stringResource(Res.string.distance_km, number)
     }
     var selectedFilter by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(query, selectedFilter) { vm.catalog(query, console = consoles[selectedFilter]) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(query, selectedFilter) {
+        vm.catalog(query, console = consoles[selectedFilter])
+        onPauseOrDispose { }
+    }
 
     Scaffold(
         topBar = {

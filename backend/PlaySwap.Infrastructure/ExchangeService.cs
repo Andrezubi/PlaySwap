@@ -5,7 +5,7 @@ using PlaySwap.Domain;
 
 namespace PlaySwap.Infrastructure;
 
-public sealed class ExchangeService(SwapDb db) : IExchangeService
+public sealed class ExchangeService(SwapDb db, IPushDelivery? push = null) : IExchangeService
 {
     private IQueryable<CopyDto> AvailableCopies =>
         from copy in db.Set<GameCopy>()
@@ -94,18 +94,26 @@ public sealed class ExchangeService(SwapDb db) : IExchangeService
         Notify(request.ReceiverUserId, exchange.Id, "ExchangeProposed");
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+        if (push is not null) await push.Notify(request.ReceiverUserId, "ExchangeProposed");
         return new(exchange.Id);
     }
+
+    private async Task<Exchange> LockExchange(uint id)
+    {
+        var rows = await db.Set<Exchange>().FromSqlInterpolated(
+            $"SELECT * FROM `Exchange` WHERE Id = {id} FOR UPDATE").ToListAsync();
+        return rows.SingleOrDefault() ?? throw new RuleException(404, "Exchange not found.");
+    }
+
+    private Task<List<uint>> CopyIds(uint id) => db.Set<ExchangeItems>().Where(i => i.ExchangeId == id)
+        .OrderBy(i => i.GameCopyId).Select(i => i.GameCopyId).ToListAsync();
 
     public async Task Accept(uint actor, uint id)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
-        var rows = await db.Set<Exchange>().FromSqlInterpolated(
-            $"SELECT * FROM `Exchange` WHERE Id = {id} FOR UPDATE").ToListAsync();
-        var exchange = rows.SingleOrDefault() ?? throw new RuleException(404, "Exchange not found.");
-        ExchangeRules.CanAccept(exchange, actor);
-        var copies = await db.Set<ExchangeItems>().Where(i => i.ExchangeId == id)
-            .OrderBy(i => i.GameCopyId).Select(i => i.GameCopyId).ToListAsync();
+        var exchange = await LockExchange(id);
+        ExchangeRules.RequirePendingReceiver(exchange, actor);
+        var copies = await CopyIds(id);
         foreach (var copyId in copies)
         {
             var copy = await LockCopy(copyId);
@@ -114,6 +122,45 @@ public sealed class ExchangeService(SwapDb db) : IExchangeService
         }
         exchange.Status = "Accepted";
         Notify(exchange.ProposerUserId, id, "ExchangeAccepted");
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        if (push is not null) await push.Notify(exchange.ProposerUserId, "ExchangeAccepted");
+    }
+
+    public async Task Reject(uint actor, uint id)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+        var exchange = await LockExchange(id);
+        ExchangeRules.RequirePendingReceiver(exchange, actor);
+        exchange.Status = "Rejected";
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+    }
+
+    public async Task ConfirmReturn(uint actor, uint id)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+        var exchange = await LockExchange(id);
+        if (actor != exchange.ProposerUserId && actor != exchange.ReceiverUserId)
+            throw new RuleException(404, "Exchange not found.");
+        if (exchange.Status == "Completed") return;
+        if (exchange.Status != "Accepted") throw new RuleException(409, "Exchange is not active.");
+
+        var copies = new List<GameCopy>();
+        foreach (var copyId in await CopyIds(id))
+        {
+            var copy = await LockCopy(copyId);
+            if (copy.ListingStatus is not ("Reserved" or "Exchanged"))
+                throw new RuleException(409, "Copy is not reserved for return.");
+            copies.Add(copy);
+            if (copy.UserId == actor) copy.ListingStatus = "Exchanged";
+        }
+        if (copies.All(c => c.ListingStatus == "Exchanged"))
+        {
+            foreach (var copy in copies) copy.ListingStatus = "Available";
+            exchange.Status = "Completed";
+            exchange.CompletedAt = DateTime.UtcNow;
+        }
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }
@@ -139,12 +186,13 @@ public sealed class ExchangeService(SwapDb db) : IExchangeService
                            join c in db.Set<GameCopy>() on i.GameCopyId equals c.Id
                            join g in db.Set<Game>() on c.GameId equals g.Id
                            where ids.Contains(i.ExchangeId) orderby i.Id
-                           select new { i.ExchangeId, i.OfferedByUserId, g.Name }).ToListAsync();
+                           select new { i.ExchangeId, i.OfferedByUserId, g.Name, c.ListingStatus }).ToListAsync();
         return new(rows.Select(r => {
             var e = r.Exchange;
             string[] Titles(uint owner) => items.Where(i => i.ExchangeId == e.Id && i.OfferedByUserId == owner).Select(i => i.Name).ToArray();
             return new ExchangeDto(e.Id, e.Status, e.ProposerUserId, e.ReceiverUserId, r.Counterpart,
-                Titles(e.ProposerUserId), Titles(e.ReceiverUserId), e.StartDate, e.DueDate, e.Status == "Pending" && e.ReceiverUserId == actor);
+                Titles(e.ProposerUserId), Titles(e.ReceiverUserId), e.StartDate, e.DueDate, e.Status == "Pending" && e.ReceiverUserId == actor,
+                e.Status == "Accepted" && items.Any(i => i.ExchangeId == e.Id && i.OfferedByUserId == actor && i.ListingStatus == "Exchanged"));
         }).ToArray(), page, size, total);
     }
 }

@@ -50,6 +50,28 @@ class ExchangeApiTest {
         assertEquals("test-session", restored.token.value)
     }
 
+    @Test fun decisionsUseTheSessionAndReadBackMyReturnMarker() = runTest {
+        val session = Session(Storage()).apply { save("participant") }
+        val paths = mutableListOf<String>()
+        val handler = MockEngine { request ->
+            assertEquals("Bearer participant", request.headers[HttpHeaders.Authorization])
+            paths += request.url.encodedPath
+            if (request.method == HttpMethod.Post) {
+                assertTrue(request.body is OutgoingContent.NoContent)
+                respond("", HttpStatusCode.NoContent)
+            } else respond("""{"page":1,"pageSize":20,"totalCount":1,"items":[{"id":4,"status":"Accepted",
+                "counterpart":"Sofia","offeredTitles":["A"],"requestedTitles":["B"],"canAccept":false,"returnConfirmedByMe":true}]}""",
+                headers = headers)
+        }
+        createHttpClient(ApiEndpoint("https://unit.test/"), session, handler).use {
+            val repository = RestExchanges(it)
+            repository.reject(3)
+            repository.confirmReturn(4)
+            assertTrue(repository.exchanges("active").single().returnConfirmedByMe)
+            assertEquals(listOf("/exchanges/3/reject", "/exchanges/4/confirm-return", "/exchanges"), paths)
+        }
+    }
+
     @Test fun expiredSessionIsClearedOnProtectedRequest() = runTest {
         val session = Session(Storage()).apply { save("expired") }
         val handler = MockEngine { respond("", HttpStatusCode.Unauthorized, headers) }

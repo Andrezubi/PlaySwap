@@ -9,6 +9,10 @@ public sealed record ConversationDto
     public uint CounterpartId { get; init; }
     public string CounterpartName { get; init; } = "";
     public uint? ExchangeId { get; init; }
+    public string[] MyTitles { get; init; } = [];
+    public string[] OtherTitles { get; init; } = [];
+    public string? LastMessage { get; init; }
+    public bool LastMessageIsMine { get; init; }
     public int UnreadCount { get; init; }
 }
 public sealed record MessageDto(uint Id, uint ConversationId, uint SenderUserId, string Content, DateTime SentAt, bool IsRead, bool IsMine);

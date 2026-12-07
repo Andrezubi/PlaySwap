@@ -5,5 +5,6 @@ data class NotificationPage(val items: List<NotificationItem>, val totalCount: I
 
 interface NotificationRepository {
     suspend fun page(number: Int): NotificationPage
+    suspend fun unreadCount(): Int
     suspend fun markRead(id: Long)
 }

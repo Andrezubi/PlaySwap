@@ -129,7 +129,10 @@ public sealed class LibraryService(SwapDb db) : ILibraryService
 
     public async Task RemoveCopy(uint actor, uint copyId)
     {
-        var copy = await db.Set<GameCopy>().SingleOrDefaultAsync(c => c.Id == copyId && c.UserId == actor)
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted);
+        var rows = await db.Set<GameCopy>().FromSqlInterpolated(
+            $"SELECT * FROM GameCopy WHERE Id = {copyId} AND UserId = {actor} FOR UPDATE").ToListAsync();
+        var copy = rows.SingleOrDefault()
             ?? throw new RuleException(404, "Copy not found.");
 
         var inAccepted = await (from item in db.Set<ExchangeItems>()
@@ -148,6 +151,7 @@ public sealed class LibraryService(SwapDb db) : ILibraryService
             db.Remove(copy);
         }
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
     }
 
     public async Task<Page<WishlistItemDto>> Wishlist(uint actor, int page, int size)

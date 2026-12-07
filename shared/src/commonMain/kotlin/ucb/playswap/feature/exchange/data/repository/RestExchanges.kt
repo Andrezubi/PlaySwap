@@ -17,7 +17,7 @@ import ucb.playswap.feature.exchange.domain.repository.ExchangeRepository
 @Serializable private data class ComparisonDto(val target: CopyDto, val ownWishlist: List<String>, val theirWishlist: List<String>, val compatibility: Int)
 @Serializable private data class MeDto(val name: String)
 @Serializable private data class ExchangeDto(val id: Long, val status: String, val counterpart: String,
-    val offeredTitles: List<String>, val requestedTitles: List<String>, val canAccept: Boolean, val dueDate: String? = null)
+    val offeredTitles: List<String>, val requestedTitles: List<String>, val canAccept: Boolean, val dueDate: String? = null, val returnConfirmedByMe: Boolean = false)
 @Serializable private data class ProposalDto(val receiverUserId: Long, val offeredCopyIds: List<Long>, val requestedCopyIds: List<Long>,
     val startDate: String, val dueDate: String)
 @Serializable private data class CreatedDto(val id: Long)
@@ -61,7 +61,9 @@ class RestExchanges(private val client: HttpClient) : ExchangeRepository {
 
     override suspend fun exchanges(tab: String) = pages { page ->
         client.get("exchanges") { parameter("tab", tab); parameter("page", page) }.body<Page<ExchangeDto>>()
-    }.map { ExchangeRow(it.id, it.status, it.counterpart, it.offeredTitles, it.requestedTitles, it.canAccept, it.dueDate) }
+    }.map { ExchangeRow(it.id, it.status, it.counterpart, it.offeredTitles, it.requestedTitles, it.canAccept, it.dueDate, it.returnConfirmedByMe) }
 
+    override suspend fun reject(id: Long) { apiCall { client.post("exchanges/$id/reject") } }
+    override suspend fun confirmReturn(id: Long) { apiCall { client.post("exchanges/$id/confirm-return") } }
     override suspend fun accept(id: Long) { apiCall { client.post("exchanges/$id/accept") } }
 }

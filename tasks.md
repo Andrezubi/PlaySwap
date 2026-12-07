@@ -18,7 +18,7 @@ Corte del 6 de diciembre de 2026, limitado al recorrido Android de la defensa. E
 | Unit and UI tests | 18 | Verified | 13 host, 6 instrumentadas de rutina. Propuesta exitosa abre confirmación, el conflicto muestra error y conserva selección. 21 pruebas backend más integración MySQL portátil. Testcontainers se registra por separado. |
 | Firebase Remote Config | 5 | Verified | Compilado 7/**14**/30 con fallo inyectado. 21 seleccionado y enviado con parámetros inyectados. Firebase de `playswap-86ae5` devolvió **7**/15/30 con ambas claves de origen remoto. El formulario real mostró 15. Publicar 21 sigue siendo una acción opcional del administrador. |
 | Ktor REST | 5 | Verified | Andrés verificó el intercambio y reinicio en `ae0313f`. Se repitió con el APK, JWT, API .NET y MySQL 9.5.0 locales. Activos devolvió el mismo ID para los dos participantes. |
-| Internal or Firebase notifications | 5 | In progress | Camino interno verificado. Sofía recibió la propuesta y Mateo la aceptación, ambos marcaron leída y reabrieron. La prueba SQL también comprueba propiedad y lectura persistida. Falta que el docente confirme si exige una notificación del sistema Android. `UserDevice` sigue pendiente. |
+| Internal or Firebase notifications | 5 | In progress | Camino interno verificado. Sofía recibió la propuesta y Mateo la aceptación, ambos marcaron leída y reabrieron. La prueba SQL también comprueba propiedad y lectura persistida. El equipo confirmó push del sistema. Registro de dispositivos en Firestore, envío FCM y punto de no leídas añadidos. Falta verificar la entrega real en Android. |
 | Localize resource management | 5 | In progress | Recursos ES/EN con las mismas claves y formatos. Configuración cambia el idioma, se traduce un evento existente y la preferencia se restaura tras reiniciar. Falta identificar con el docente la herramienta o integración «Localize» exigida. |
 | App demo | 10 | Verified | Guion de cuatro minutos, seed repetible y ensayo instrumentado de cinco etapas con dos cuentas y reinicios reales. Los comandos de MySQL, API, emulador y pruebas están en README. |
 
@@ -127,7 +127,7 @@ rejects invalid files; tests pass.
 
 - [x] Backend `GET/POST/DELETE /library/copies` for the authenticated owner (`PUT` edit pending). Validate Game+Console
       compatibility, `Condition` ∈ {Excellent, Good, Fair, Poor}, owner-editable `ListingStatus` ∈
-      {Available, Inactive} (`Reserved` is system-controlled; `Exchanged` unused).
+      {Available, Inactive} (`Reserved` y `Exchanged` los controla el intercambio activo).
 - [x] Block delete of copies in an `Accepted` exchange (409).
 - [ ] Copy photo upload (`PUT /library/copies/{id}/picture`), ownership enforced.
 - [x] Backend `GET/POST/DELETE /wishlist`; unique `(UserId, GameId)` → 409 on duplicate.
@@ -158,14 +158,13 @@ tests pass.
 
 ## 6. Exchanges
 
-- [ ] Backend `POST /exchanges` (proposal): proposer from claims; receiver ≠ proposer; ≥1 copy per side; each
+- [x] Backend `POST /exchanges` (proposal): proposer from claims; receiver ≠ proposer; ≥1 copy per side; each
       copy `Available` and owned by the side offering it; no duplicate copies; `DueDate >= StartDate`; max
       duration validated; creates the exchange-linked conversation; creates `ExchangeProposed` notification.
 - [ ] Backend `GET /exchanges?tab=pending|active|history` (paginated, participant-only), `GET /exchanges/{id}`.
-- [ ] Backend `POST /exchanges/{id}/accept|reject|cancel|complete` with transition rules and permissions from
-      `decisions.md` §2.
-- [ ] Accept uses a transaction with row locking: all copies must be `Available` → set `Reserved`. Complete /
-      cancel-from-Accepted release copies to `Available`.
+- [x] Backend `POST /exchanges/{id}/accept|reject|confirm-return` con permisos por participante.
+- [x] La aceptación bloquea y reserva todas las copias. La segunda confirmación libera todas y registra CompletedAt en la misma transacción.
+- [ ] Cancelación según `decisions.md` §2, fuera de esta revisión.
 - [ ] Notifications persisted for each transition.
 - [ ] Mobile: connect "Solicitar intercambio" (without the loan toggle), confirmation screen, Intercambios tabs
       (Pendientes/Activos/Historial), exchange detail with the correct actions per role/status, "Marcar como
@@ -207,13 +206,13 @@ MySQL 9; non-participants get 404.
 
 ## 9. Notifications and FCM
 
-- [x] Confirm `UserDevice` approval status (`decisions.md` §6): pending. Android currently uses the in-app inbox.
-- [ ] Implement device registration and FCM dispatch after approval.
+- [x] Choose the approved Firestore device registry instead of a MySQL schema change (see `decisions.md` §6).
+- [x] Registro Firestore y despacho FCM implementados con Firebase Admin. Verificación de entrega real pendiente.
 - [x] Verify `GET /notifications` (paginated) and `POST /notifications/{id}/read` against MySQL with both demo accounts.
       The endpoints are wired. Unread count and mark-all-as-read remain pending.
 - [x] Open the inbox from the home bell. Verify that the receiver sees the proposal, the proposer sees the
       acceptance, and a notification stays read after reopening the inbox.
-- [ ] Backend device endpoints `PUT/DELETE /devices` (authenticated, own tokens only).
+- [ ] Verify `PUT /devices/push` and `POST /devices/push/unregister` against Firestore with both demo users.
 - [ ] Firebase Admin SDK configured from environment secrets; dispatch after persisting the notification; push
       failure never removes it; remove invalid tokens.
 - [ ] Mobile: FCM service + token refresh + backend registration (behind a platform abstraction); notification
@@ -358,7 +357,7 @@ Base Git `40f2ed224dd84e4138e47f22161ed971aa8e0808`. Se reutilizaron el intercam
 | Pendiente | Responsable y siguiente paso |
 |---|---|
 | Exigencia concreta de Localize | Docente: identificar el producto y la evidencia que evalúa. Equipo: asociar los recursos ES/EN existentes si exige una plataforma. |
-| Notificación del sistema / FCM | Docente: confirmar si acepta la bandeja disparada por eventos. Si exige push, responsable del esquema: aprobar `UserDevice` en decisiones §6 antes de implementar registro y envío. |
+| Notificación del sistema / FCM | Configurar credenciales del backend y probar la entrega FCM con dos dispositivos y la app destinataria en segundo plano. |
 | Ejecución de Testcontainers | Marvin o CI: iniciar Docker con contenedores Linux y ejecutar el comando `Category=MySQL9` sin el lanzador portátil. |
 | Publicar exactamente 21 si se desea durante la defensa | Administrador del proyecto de desarrollo autorizado: publicar opciones `[3,21,30]` y predeterminado `21`, anotar versión y capturar el formulario nuevo. Este checkout apunta a `playswap-86ae5`. No consta acceso de edición a `dispositivos-moviles-23f66`. |
 | Alcance visual y de plataforma | El inventario conserva el enlace a la exportación oficial. La comparación muestra las ocho pantallas lado a lado. Verificación de esta entrega en Android. Las funciones secundarias y su paridad visual completa conservan el estado del backlog. |
@@ -413,3 +412,22 @@ Estado inicial del motor: Docker instalado; `docker info` y `docker desktop stat
 **Android:** `:shared:testAndroidHostTest :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest` terminó `BUILD SUCCESSFUL` (7m 1s), con 24 pruebas host, 0 fallos y 0 errores. Se usaron los mismos parámetros de compilación y el init script externo de la verificación anterior para omitir solo el generador protobuf no utilizado, además de un único worker y compilación sin caché incremental. Las pruebas instrumentadas están compiladas, pero no ejecutadas. Los 138 nombres de recursos ES/EN coinciden. Los IDs de las cinco pestañas previas se conservan; Chats es 5. Tras el build solo se quitaron espacios al final de líneas sin cambiar tokens del código. No se repitió la suite backend porque no se cambió su implementación.
 
 **Comprobación posterior con el usuario, 7 de diciembre de 2026:** el usuario inició Docker y la demo. Se obtuvo HTTP 200 del Swagger local, con las rutas de conversaciones y mensajes presentes. Una solicitud de login con una cuenta de comprobación inexistente devolvió 401 tras consultar la tabla User, confirmando la conexión API–MySQL sin usar las contraseñas del usuario. En el teléfono físico se configuró el puente USB mediante ADB reverse para el puerto 5080. El usuario confirmó primero el inicio de sesión y después que el chat funciona, antes de solicitar publicar la rama adrian/chats. Esta es evidencia manual del usuario, no una ejecución de ChatUiTest ni una verificación de Firebase. El acceso directo del agente al motor Docker continuó denegado; no se atribuye al agente la carga del contenedor. La revisión visual exhaustiva de ambos idiomas/temas y las pruebas instrumentadas siguen pendientes.
+
+## PR de Adrián · devolución bilateral y chats (7 de diciembre)
+
+Base local y remota `82dc79f` en `adrian/chats`, OriginalUI `d90ce58`. Parche FCM preexistente (22 archivos rastreados modificados y 3 nuevos). Revisados contrato, decisiones, Gradle, navegación, DI, recursos, tema, pantallas, servicios y DATABASE.txt. El lanzador portátil arrancó MySQL 9.5.0 con 13 tablas y StartDate/DueDate DATETIME nullable. La integración previa pasó 1/1. Referencia visual: export oficial en `24c5f38`; PlaySwap.pdf ausente del proyecto y Descargas.
+
+### Evidencia de esta revisión
+
+- **Backend.** `dotnet build backend/PlaySwap.slnx --verbosity quiet` pasó con 0 advertencias y 0 errores. `dotnet test backend/PlaySwap.slnx --no-build --filter 'Category!=MySQL9' --verbosity quiet` pasó 56/56.
+- **Persistencia y concurrencia.** `.\backend\Start-PortableDemo.ps1 -MySqlBin "$env:TEMP/playswap-mysql-9.5.0-bin/mysql-9.5.0-winx64/bin" -IntegrationTest` pasó 1/1 sobre MySQL 9.5.0. La integración incluye propuestas solapadas, 409 al ofrecer o aceptar copias ocupadas, rechazo sin liberar la reserva de otro intercambio, historial y búsqueda de ambos participantes. Comprueba las dos orientaciones del chat, acceso exclusivo, aviso MySQL del destinatario y llamada al despachador de push mediante un doble.
+- **Devolución.** Dos solicitudes simultáneas de la misma cuenta dejan solo su lado en Exchanged. La otra cuenta conserva Reserved. Se probaron eliminación bloqueada en ambos estados, segunda confirmación, reintentos después de completar sin cambiar CompletedAt, orden inverso, propuesta con tres copias y reintento antiguo tras reutilizarlas. Las copias finales volvieron a Available.
+- **Docker.** `dotnet test backend/PlaySwap.slnx --no-build --filter 'Category=MySQL9' --logger 'console;verbosity=normal'` devolvió `DockerUnavailableException` antes de crear el contenedor. La ejecución sobre MySQL portátil se registró por separado.
+- **Dos sesiones Android.** La API local se inició con `Start-PortableDemo.ps1`, catálogo y claves efímeras. La prueba utilizó Mateo en `emulator-5554` y Sofía en el AVD temporal independiente `emulator-5556`. El intento inicial de compartir el AVD abierto falló por el bloqueo del emulador. Se completó el recorrido de `.\androidApp\Test-BilateralDemo.ps1 -MateoDevice emulator-5554 -SofiaDevice emulator-5556` por fases con `-Step`. Sofía rechazó y ambos reabrieron Historial. En una nueva propuesta Sofía aceptó mientras Mateo tenía otra solicitud abierta: el envío de Mateo mostró el error en el formulario. Sofía envió «Hola Mateo». Se verificaron los títulos invertidos y el prefijo solo para Sofía. La campana de Mateo perdió el punto al leer el último aviso. Se corrigieron dos esperas de la prueba instrumentada: confirmación de envío en la lista de mensajes y consulta del punto en el árbol semántico sin fusionar.
+- **Reapertura.** Mateo confirmó, reabrió la app, observó el estado de espera y reenvió la petición autenticada. El intercambio siguió activo. Sofía lo completó. Tras reiniciar los procesos, ambos vieron Completado y recuperaron la copia de la otra cuenta en Buscar. La verificación del gesto inyectó un deslizamiento real desde el borde izquierdo de Tus chats y volvió al historial anterior en modo de navegación por gestos.
+- **Referencia visual.** Cotejados `origin/OriginalUI` (commit `d90ce58`) y el export oficial de Figma (en particular el frame 10). Se recuperaron la superficie de la tarjeta, la insignia de estado, las portadas verticales y las pestañas. Para el avatar sin foto se usa la inicial del participante. Se revisaron capturas de Mateo en inglés/claro y de Sofía en español/oscuro. [Comparación con el frame y capturas del APK](docs/evidence/chats-devolucion.jpg).
+- **FCM real pendiente.** El proyecto cliente del APK es `playswap-86ae5`. No se encontró ADC configurada para el backend ni valores de `Push__ProjectId` y `Push__Environment`. No se pudo inspeccionar la base Firestore del proyecto. Ambos emuladores mostraron `playswap_events`, importancia 3, sonido `content://settings/system/notification_sound` en `adb -s <serial> shell dumpsys notification`. La prueba de la campana usa el evento de chat real de la API. La aparición en la barra del sistema y el sonido audible siguen pendientes. Pasos en README, sección «Verificar la entrega push en segundo plano».
+- **Compilación Android y host.** Con `JAVA_HOME=C:/Program Files/Android/Android Studio/jbr` y `GRADLE_USER_HOME=%USERPROFILE%/.gradle`, `.\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest :androidApp:connectedDebugAndroidTest --console=plain` terminó `BUILD SUCCESSFUL` en 37 s. APK debug generado y 25 pruebas host aprobadas. Los informes XML del último recorrido de rutina registraron **8 aprobadas y 2 omitidas por parámetros en cada uno de los dos AVD**, cero errores y fallos. La demo real se ejecutó aparte, compilando también `:androidApp:assembleDebugAndroidTest`.
+- **Remote Config.** Con ambos APK instalados, `adb -s emulator-5554 shell am instrument -w -e class ucb.playswap.PublishedConfigTest -e publishedConfig true ucb.playswap.test/androidx.test.runner.AndroidJUnitRunner` pasó 1/1 contra la plantilla publicada. Esta prueba usa el SDK cliente y acredita únicamente Remote Config.
+- **Entrega local.** `git diff --check` limpio. El esquema y el seed no tienen cambios en el diff. Las sesiones de integración usaron una instancia desechable, independiente de la base del PR.
+- Al cierre se repitió la integración portátil (1/1), y `git ls-remote origin refs/heads/adrian/chats` seguía en `82dc79f`. Se cerraron la API y el AVD temporales de la prueba y se retiró el archivo de claves efímeras.

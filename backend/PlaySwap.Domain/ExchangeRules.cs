@@ -21,12 +21,12 @@ public static class ExchangeRules
             throw new RuleException(400, "Message exceeds 500 characters.");
     }
 
-    public static void CanAccept(Exchange exchange, uint actor)
+    public static void RequirePendingReceiver(Exchange exchange, uint actor)
     {
         if (actor != exchange.ReceiverUserId && actor != exchange.ProposerUserId)
             throw new RuleException(404, "Exchange not found.");
         if (actor != exchange.ReceiverUserId)
-            throw new RuleException(403, "Only the receiver may accept.");
+            throw new RuleException(403, "Only the receiver may decide a proposal.");
         if (exchange.Status != "Pending")
             throw new RuleException(409, "This exchange is no longer pending.");
     }

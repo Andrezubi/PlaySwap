@@ -137,4 +137,11 @@
     <string name="bottom_chats">Chats</string>
     <string name="chat_new">New chat</string>
     <string name="chat_start_hint">Find a game and message its owner to start a conversation.</string>
+    <string name="inbox_unread">Notifications, unread</string>
+    <string name="chats_title">Your chats</string>
+    <string name="chat_games">%1$s ↔ %2$s</string>
+    <string name="chat_you">You: %1$s</string>
+    <string name="reject">Reject</string>
+    <string name="confirm_return">Confirm return</string>
+    <string name="awaiting_return">Waiting for the other person to confirm</string>
 </resources>

@@ -19,6 +19,8 @@ class ChatRepositoryTest {
         val engine = MockEngine { request ->
             assertEquals("Bearer chat-session", request.headers[HttpHeaders.Authorization])
             when (request.url.encodedPath) {
+                "/conversations" -> respond("""{"totalCount":1,"items":[{"id":8,"counterpartId":2,"counterpartName":"B",
+                    "exchangeId":3,"unreadCount":0,"myTitles":["A","C"],"otherTitles":["B"],"lastMessage":"hello","lastMessageIsMine":true}]}""", headers = json)
                 "/conversations/direct" -> {
                     assertEquals("{\"userId\":2}", (request.body as TextContent).text)
                     respond("""{"id":7,"counterpartId":2,"counterpartName":"B","exchangeId":null,"unreadCount":1}""", headers = json)
@@ -42,7 +44,14 @@ class ChatRepositoryTest {
         }
         createHttpClient(ApiEndpoint("https://unit.test/"), session, engine).use {
             val repository = RestChat(it)
-            assertEquals("B", repository.direct(2).counterpartName)
+            val linked = repository.conversations(1).items.single()
+            assertEquals(listOf("A", "C"), linked.myTitles)
+            assertEquals(listOf("B"), linked.otherTitles)
+            assertEquals("hello", linked.lastMessage)
+            assertTrue(linked.lastMessageIsMine)
+            val direct = repository.direct(2)
+            assertNull(direct.lastMessage)
+            assertEquals("B", direct.counterpartName)
             val page = repository.messages(7, 10)
             assertEquals(9L, page.items.single().id)
             assertTrue(page.hasMore)

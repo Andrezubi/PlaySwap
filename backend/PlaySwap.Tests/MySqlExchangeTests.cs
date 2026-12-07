@@ -54,6 +54,16 @@ public class MySqlExchangeTests
         Assert.Equal(0L, Convert.ToInt64(await query.ExecuteScalarAsync()));
     }
 
+    private sealed class RecordedPush : IPushDelivery
+    {
+        public List<(uint Recipient, string Type)> Calls { get; } = [];
+        public Task Notify(uint recipient, string type)
+        {
+            Calls.Add((recipient, type));
+            return Task.CompletedTask;
+        }
+    }
+
     private static async Task VerifyExchange(string connectionString)
     {
         var options = new DbContextOptionsBuilder<SwapDb>().UseMySQL(connectionString).Options;
@@ -87,7 +97,8 @@ public class MySqlExchangeTests
         Assert.Equal(1, await fresh.Set<Notification>().CountAsync(n => n.Type == "ExchangeAccepted"));
 
         // Exercise the inbox routes with real participants against the same committed exchange.
-        await using var host = new ApiTests.Host(connectionString);
+        var push = new RecordedPush();
+        await using var host = new ApiTests.Host(connectionString, push);
         using var proposer = host.CreateClient();
         using var receiver = host.CreateClient();
         await Login(proposer, fresh, 1);
@@ -112,6 +123,70 @@ public class MySqlExchangeTests
         Assert.Equal(HttpStatusCode.NoContent, acceptedRead.StatusCode);
         Assert.True(Assert.Single(await Inbox(proposer)).IsRead);
         await VerifyChat(options, fresh, host, proposer, receiver, active.Id);
+        Assert.Equal(55, push.Calls.Count(call => call == (2u, "NewMessage")));
+        Assert.Contains((1u, "NewMessage"), push.Calls);
+
+        var pending = a.Id == active.Id ? b.Id : a.Id;
+        await VerifyReturns(fresh, proposer, receiver, proposal, active.Id, pending);
+    }
+
+    private sealed record Unread(int Count);
+
+    private static async Task VerifyReturns(SwapDb db, HttpClient proposer, HttpClient receiver,
+        Proposal proposal, uint active, uint pending)
+    {
+        async Task Post(HttpClient client, uint id, string action, HttpStatusCode status = HttpStatusCode.NoContent)
+        {
+            using var response = await client.PostAsync($"/exchanges/{id}/{action}", null);
+            Assert.Equal(status, response.StatusCode);
+        }
+        async Task<string[]> Statuses() => await db.Set<GameCopy>().OrderBy(c => c.Id)
+            .Select(c => c.ListingStatus).ToArrayAsync();
+        async Task<ExchangeDto[]> Rows(HttpClient client, string tab) =>
+            (await client.GetFromJsonAsync<Page<ExchangeDto>>($"/exchanges?tab={tab}"))!.Items.ToArray();
+
+        Assert.Empty((await receiver.GetFromJsonAsync<Page<CopyDto>>("/copies?scope=others"))!.Items);
+        using var stale = await proposer.PostAsJsonAsync("/exchanges", proposal);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        await Post(proposer, pending, "reject", HttpStatusCode.Forbidden);
+        await Post(receiver, pending, "reject");
+        await Post(receiver, pending, "reject", HttpStatusCode.Conflict);
+        await Post(receiver, pending, "confirm-return", HttpStatusCode.Conflict);
+        Assert.Equal(new[] { "Reserved", "Reserved" }, await Statuses());
+        foreach (var client in new[] { proposer, receiver }) {
+            Assert.Empty(await Rows(client, "pending"));
+            Assert.Equal("Rejected", Assert.Single(await Rows(client, "history")).Status);
+        }
+
+        await Task.WhenAll(Post(proposer, active, "confirm-return"), Post(proposer, active, "confirm-return"));
+        Assert.Equal(new[] { "Exchanged", "Reserved" }, await Statuses());
+        Assert.True(Assert.Single(await Rows(proposer, "active")).ReturnConfirmedByMe);
+        Assert.False(Assert.Single(await Rows(receiver, "active")).ReturnConfirmedByMe);
+        using var removeMine = await proposer.DeleteAsync("/library/copies/1");
+        using var removeTheirs = await receiver.DeleteAsync("/library/copies/2");
+        Assert.Equal(HttpStatusCode.Conflict, removeMine.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, removeTheirs.StatusCode);
+        await Post(receiver, active, "confirm-return");
+        var completed = await db.Set<Exchange>().AsNoTracking().SingleAsync(e => e.Id == active);
+        Assert.NotNull(completed.CompletedAt);
+        await Post(proposer, active, "confirm-return");
+        Assert.Equal(completed.CompletedAt, await db.Set<Exchange>().Where(e => e.Id == active).Select(e => e.CompletedAt).SingleAsync());
+        Assert.Equal(new[] { "Available", "Available" }, await Statuses());
+        foreach (var client in new[] { proposer, receiver }) {
+            Assert.Empty(await Rows(client, "active"));
+            Assert.Contains(await Rows(client, "history"), e => e.Id == active && e.Status == "Completed");
+        }
+
+        // Another exchange reuses the same physical copies, with two copies on one side.
+        await db.Database.ExecuteSqlRawAsync("INSERT INTO GameCopy (Id,UserId,GameId,ConsoleId) VALUES (3,1,1,1)");
+        using var request = await proposer.PostAsJsonAsync("/exchanges", proposal with { OfferedCopyIds = [1,3] });
+        var next = (await request.Content.ReadFromJsonAsync<CreatedExchange>())!.Id;
+        await Post(receiver, next, "accept");
+        await Post(receiver, next, "confirm-return");
+        await Post(proposer, active, "confirm-return");
+        Assert.Equal(new[] { "Reserved", "Exchanged", "Reserved" }, await Statuses());
+        await Task.WhenAll(Post(receiver, next, "confirm-return"), Post(proposer, next, "confirm-return"));
+        Assert.Equal(new[] { "Available", "Available", "Available" }, await Statuses());
     }
 
     private static async Task VerifyChat(DbContextOptions<SwapDb> options, SwapDb db, ApiTests.Host host,
@@ -119,6 +194,12 @@ public class MySqlExchangeTests
     {
         var linked = Assert.Single((await proposer.GetFromJsonAsync<Page<ConversationDto>>($"/conversations?exchangeId={exchangeId}"))!.Items);
         Assert.Equal(exchangeId, linked.ExchangeId);
+        Assert.Equal(new[] { "Game A" }, linked.MyTitles);
+        Assert.Equal(new[] { "Game B" }, linked.OtherTitles);
+        var opposite = (await receiver.GetFromJsonAsync<ConversationDto>($"/conversations/{linked.Id}"))!;
+        Assert.Equal(linked.MyTitles, opposite.OtherTitles);
+        Assert.Equal(linked.OtherTitles, opposite.MyTitles);
+        Assert.Null(linked.LastMessage);
         // Independent contexts exercise the actual database locks, in both pair directions.
         var ids = await Task.WhenAll(Enumerable.Range(0, 8).Select(async i => {
             await using var context = new SwapDb(options);
@@ -168,6 +249,17 @@ public class MySqlExchangeTests
         Assert.All((await Inbox(receiver)).Where(n => n.Type == "NewMessage"), n => Assert.True(n.IsRead));
         using var reply = await receiver.PostAsJsonAsync($"/conversations/{id}/messages", new SendMessageRequest("reply"));
         Assert.Equal(HttpStatusCode.Created, reply.StatusCode);
+        var ownPreview = (await receiver.GetFromJsonAsync<Page<ConversationDto>>("/conversations"))!.Items.Single(c => c.Id == id);
+        Assert.Empty(ownPreview.MyTitles);
+        Assert.Equal("reply", ownPreview.LastMessage);
+        Assert.True(ownPreview.LastMessageIsMine);
+        var incoming = (await proposer.GetFromJsonAsync<ConversationDto>($"/conversations/{id}"))!;
+        Assert.Equal("reply", incoming.LastMessage);
+        Assert.False(incoming.LastMessageIsMine);
+        Assert.Equal(1, (await proposer.GetFromJsonAsync<Unread>("/notifications/unread-count"))!.Count);
+        var notice = Assert.Single(await Inbox(proposer), n => !n.IsRead);
+        using var cleared = await proposer.PostAsync($"/notifications/{notice.Id}/read", null);
+        Assert.Equal(0, (await proposer.GetFromJsonAsync<Unread>("/notifications/unread-count"))!.Count);
         Assert.Equal(1, (await proposer.GetFromJsonAsync<ConversationDto>($"/conversations/{id}"))!.UnreadCount);
         using var invalidCursor = await receiver.GetAsync($"/conversations/{id}/messages?limit=51");
         Assert.Equal(HttpStatusCode.BadRequest, invalidCursor.StatusCode);
@@ -179,6 +271,10 @@ public class MySqlExchangeTests
         using var outsider = host.CreateClient();
         await Login(outsider, db, 3);
         Assert.Empty((await outsider.GetFromJsonAsync<Page<ConversationDto>>("/conversations"))!.Items);
+        using var deniedReturn = await outsider.PostAsync($"/exchanges/{exchangeId}/confirm-return", null);
+        using var deniedReject = await outsider.PostAsync($"/exchanges/{exchangeId}/reject", null);
+        Assert.Equal(HttpStatusCode.NotFound, deniedReturn.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, deniedReject.StatusCode);
         using var deniedGet = await outsider.GetAsync($"/conversations/{id}");
         using var deniedMessages = await outsider.GetAsync($"/conversations/{id}/messages");
         using var deniedSend = await outsider.PostAsJsonAsync($"/conversations/{id}/messages", new SendMessageRequest("forbidden"));

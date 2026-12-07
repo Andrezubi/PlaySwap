@@ -23,7 +23,7 @@ fun ConversationsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, vm: Conversa
     onTabSelected: (Int) -> Unit = {}, onNewChat: () -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(vm) { vm.load(reset = true); onPauseOrDispose { } }
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(Res.string.bottom_chats)) }, navigationIcon = {
+    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(Res.string.chats_title)) }, navigationIcon = {
         IconButton(onClick = onBack) { BackIcon(Modifier.size(20.dp), MaterialTheme.colorScheme.onSurface) }
     }, actions = { TextButton(onClick = onNewChat) { Text(stringResource(Res.string.chat_new)) } }) },
         bottomBar = { PlaySwapBottomNav(currentTab = 5, onTabSelected = onTabSelected) }
@@ -39,7 +39,20 @@ fun ConversationsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, vm: Conversa
             items(state.items, key = { it.id }) { conversation ->
                 ListItem(modifier = Modifier.clickable { onOpen(conversation.id) },
                     headlineContent = { Text(conversation.counterpartName) },
-                    supportingContent = { Text(stringResource(if (conversation.exchangeId == null) Res.string.chat_direct else Res.string.chat_exchange)) },
+                    supportingContent = {
+                        Column {
+                            Text(when {
+                                conversation.exchangeId == null -> stringResource(Res.string.chat_direct)
+                                conversation.myTitles.isEmpty() -> stringResource(Res.string.chat_exchange)
+                                else -> stringResource(Res.string.chat_games, conversation.myTitles.joinToString(), conversation.otherTitles.joinToString())
+                            })
+                            conversation.lastMessage?.let { message ->
+                                Text(if (conversation.lastMessageIsMine) stringResource(Res.string.chat_you, message) else message,
+                                    style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
+                        }
+                    },
                     trailingContent = { if (conversation.unreadCount > 0) Badge { Text(conversation.unreadCount.toString()) } })
             }
             if (!state.busy && (state.hasMore || state.error != null)) item {

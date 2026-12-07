@@ -5,7 +5,7 @@ using PlaySwap.Domain;
 
 namespace PlaySwap.Infrastructure;
 
-public sealed class ChatService(SwapDb db) : IChatService
+public sealed class ChatService(SwapDb db, IPushDelivery? push = null) : IChatService
 {
     private IQueryable<Conversation> Visible(uint actor) => db.Set<Conversation>().AsNoTracking()
         .Where(c => c.Participant1UserId == actor || c.Participant2UserId == actor);
@@ -15,6 +15,10 @@ public sealed class ChatService(SwapDb db) : IChatService
         join u in db.Set<User>() on (c.Participant1UserId == actor ? c.Participant2UserId : c.Participant1UserId) equals u.Id
         select new ConversationDto { Id = c.Id, CounterpartId = u.Id, CounterpartName = u.Name + " " + u.Lastname,
             ExchangeId = c.ExchangeId,
+            LastMessage = db.Set<Message>().Where(m => m.ConversationId == c.Id)
+                .OrderByDescending(m => m.Id).Select(m => m.Content).FirstOrDefault(),
+            LastMessageIsMine = db.Set<Message>().Where(m => m.ConversationId == c.Id)
+                .OrderByDescending(m => m.Id).Select(m => (uint?)m.SenderUserId).FirstOrDefault() == actor,
             UnreadCount = db.Set<Message>().Count(m => m.ConversationId == c.Id && m.SenderUserId != actor && !m.IsRead) };
 
     private async Task<Conversation> Require(uint actor, uint id) =>
@@ -27,12 +31,39 @@ public sealed class ChatService(SwapDb db) : IChatService
             throw new RuleException(400, "Invalid pagination.");
         var query = Summaries(actor);
         if (exchangeId.HasValue) query = query.Where(c => c.ExchangeId == exchangeId);
-        return new(await query.OrderByDescending(c => c.Id).Skip((page - 1) * size).Take(size).ToListAsync(),
-            page, size, await query.CountAsync());
+        var rows = await query.OrderByDescending(c => c.Id).Skip((page - 1) * size).Take(size).ToArrayAsync();
+        await AddTitles(rows, actor);
+        return new(rows, page, size, await query.CountAsync());
     }
 
-    public async Task<ConversationDto> Get(uint actor, uint id) => await Summaries(actor).SingleOrDefaultAsync(c => c.Id == id)
-        ?? throw new RuleException(404, "Conversation not found.");
+    private async Task AddTitles(ConversationDto[] rows, uint actor)
+    {
+        var ids = rows.Where(c => c.ExchangeId.HasValue).Select(c => c.ExchangeId!.Value).ToArray();
+        if (ids.Length == 0) return;
+        var titles = await (from i in db.Set<ExchangeItems>()
+                            join c in db.Set<GameCopy>() on i.GameCopyId equals c.Id
+                            join g in db.Set<Game>() on c.GameId equals g.Id
+                            where ids.Contains(i.ExchangeId)
+                            orderby i.Id
+                            select new { i.ExchangeId, i.OfferedByUserId, g.Name }).ToListAsync();
+        var grouped = titles.ToLookup(t => t.ExchangeId);
+        for (int i = 0; i < rows.Length; i++)
+        {
+            var row = rows[i];
+            if (row.ExchangeId is not uint exchange) continue;
+            rows[i] = row with {
+                MyTitles = grouped[exchange].Where(t => t.OfferedByUserId == actor).Select(t => t.Name).ToArray(),
+                OtherTitles = grouped[exchange].Where(t => t.OfferedByUserId == row.CounterpartId).Select(t => t.Name).ToArray()
+            };
+        }
+    }
+
+    public async Task<ConversationDto> Get(uint actor, uint id)
+    {
+        var rows = await Summaries(actor).Where(c => c.Id == id).ToArrayAsync();
+        await AddTitles(rows, actor);
+        return rows.SingleOrDefault() ?? throw new RuleException(404, "Conversation not found.");
+    }
 
     public async Task<ConversationDto> Direct(uint actor, uint peer)
     {
@@ -90,6 +121,7 @@ public sealed class ChatService(SwapDb db) : IChatService
             Title = "PlaySwap", Message = "NewMessage", CreatedAt = DateTime.UtcNow });
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
+        if (push is not null) await push.Notify(peer, "NewMessage");
         return Dto(message, actor);
     }
 

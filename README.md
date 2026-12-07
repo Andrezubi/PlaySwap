@@ -4,7 +4,7 @@ Mateo ofrece **God of War Ragnarok** por **Elden Ring**, la copia de Sofía. La 
 
 ## Preparar la demo en Windows
 
-Desde la raíz de la rama `marvin/implementacion-playswap`, usar PowerShell, el SDK .NET 10, Android Studio con JBR y el SDK de Android 37. Elegir **una** de las dos opciones de MySQL. Ambas utilizan `127.0.0.1:3309` y publican la API en `127.0.0.1:5080`.
+Desde la raíz de la rama `adrian/chats`, usar PowerShell, el SDK .NET 10, Android Studio con JBR y el SDK de Android 37. Elegir **una** de las dos opciones de MySQL. Ambas utilizan `127.0.0.1:3309` y publican la API en `127.0.0.1:5080`.
 
 ### En el equipo de Marvin, con MySQL portátil
 
@@ -178,3 +178,37 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 Abrir la app e iniciar sesión como Mateo. En la barra inferior aparece **Chats**, entre Intercambios y Perfil. **Nuevo chat** abre la búsqueda: elegir el juego de Sofía y tocar **Enviar mensaje**, sin proponer ningún intercambio. Enviar un mensaje, cerrar sesión desde Perfil y entrar como Sofía; abrir directamente **Chats** y responder. Reabrir Mateo y comprobar la respuesta. El acceso desde un intercambio se conserva como atajo adicional.
 
 Esta demo es **local**: Docker aloja MySQL y la consola ejecuta la API en el equipo. No requiere migrar el chat a Firebase ni supone un despliegue en Internet.
+
+## Notificaciones push de Android
+
+La API usa Firestore solo para registrar los tokens de dispositivo. La bandeja y su estado de lectura siguen en MySQL. No se aplica una migración de MySQL para push.
+
+- Habilita Cloud Firestore y Cloud Messaging en el mismo proyecto Firebase indicado por el APK. Configura la base Firestore predeterminada y reserva la colección `playswapPushEnvironments` para acceso exclusivo del backend. La APK registra tokens mediante la API autenticada.
+- Configura Application Default Credentials para el proceso de la API. La identidad del servidor necesita acceso a Firestore y permiso para enviar mensajes FCM. Mantén las credenciales fuera del repo y del APK.
+- Define `Push__ProjectId` con el ID del Firebase del APK y `Push__Environment` con un identificador único de esta base de desarrollo, por ejemplo `marvin-demo`. Dos bases de datos diferentes no deben compartir ese identificador. Sin ambas variables, la bandeja interna sigue disponible.
+- Inicia sesión en los dos dispositivos y permite notificaciones en Android. Envía una propuesta, una aceptación y un mensaje de chat con la app destinataria en segundo plano. Verifica el aviso del sistema y luego el punto de pendientes en la campana. El canal PlaySwap usa el sonido por defecto y respeta la configuración del dispositivo.
+- Puedes salir con Inicio o retirar la app de recientes para la prueba. Si usaste Forzar detención, vuelve a abrir PlaySwap antes de repetir la prueba de entrega.
+
+### Verificar la entrega push en segundo plano
+
+El APK de esta rama usa el proyecto Firebase `playswap-86ae5`. En ese proyecto, abrir **Firestore Database → Crear base de datos** si aún falta la base `(default)`. Habilitar Firebase Cloud Messaging API y conceder a la identidad del proceso de la API acceso a documentos de Firestore y permiso de envío FCM. Antes de iniciar el lanzador de demo, configurar en esa misma consola:
+
+```powershell
+$env:Push__ProjectId = 'playswap-86ae5'
+$env:Push__Environment = 'demo-' + [guid]::NewGuid().ToString('N')
+# Si se usa una cuenta de servicio autorizada, introducir la ruta de su archivo externo.
+$env:GOOGLE_APPLICATION_CREDENTIALS = Read-Host 'Ruta del JSON de la cuenta de servicio'
+```
+
+Conservar el mismo identificador de entorno al reabrir esa base. Con dos sesiones Android y permiso de notificaciones, abrir PlaySwap en Mateo y enviarla al fondo con **Inicio**. Desde Sofía, enviar un mensaje. Antes de abrir la campana, desplegar la barra del sistema en Mateo, comprobar el aviso de PlaySwap y la configuración de sonido del canal. Volver al inicio de la app, abrir la campana y marcar las entradas como leídas hasta que desaparezca el punto. Las pruebas instrumentadas reinician procesos, por lo que esta prueba de entrega se hace aparte.
+
+### Repetir rechazo y devolución con dos dispositivos
+
+Con una base de demo nueva y dos dispositivos de prueba con navegación por gestos, sustituir los seriales por los de `adb devices -l`. El script instala ambos APK, conecta cada dispositivo a la API local y pide las claves de Mateo y Sofía. Cada fase vuelve a abrir la app con la sesión del dispositivo.
+
+```powershell
+.\gradlew.bat :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest --console=plain
+.\androidApp\Test-BilateralDemo.ps1 -MateoDevice emulator-5554 -SofiaDevice emulator-5556
+```
+
+La primera propuesta se rechaza y aparece en ambos historiales. En la segunda, Mateo mantiene abierto otro formulario mientras Sofía acepta. Ese envío muestra el error de disponibilidad. Sofía envía un mensaje y ambas sesiones comprueban títulos y vista previa. Mateo confirma primero, reabre la app y repite la solicitud autenticada de confirmación. Sofía confirma después. Las dos sesiones verifican Historial y vuelven a encontrar la copia de la otra persona en Buscar.

@@ -15,7 +15,7 @@ data class Proposal(val receiverId: Long, val offered: List<Long>, val requested
     }
 }
 data class ExchangeRow(val id: Long, val status: String, val counterpart: String, val offered: List<String>,
-    val requested: List<String>, val canAccept: Boolean, val dueDate: String?) {
+    val requested: List<String>, val canAccept: Boolean, val dueDate: String?, val returnConfirmedByMe: Boolean = false) {
     fun remainingDays(now: Instant): Int? {
         if (status != "Accepted" || dueDate == null) return null
         val remaining = Instant.parse(dueDate) - now

@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using PlaySwap.Application;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -9,10 +11,11 @@ namespace PlaySwap.Tests;
 
 public class ApiTests
 {
-    internal sealed class Host(string connection = "server=127.0.0.1;port=1;database=unused") : WebApplicationFactory<Program>
+    internal sealed class Host(string connection = "server=127.0.0.1;port=1;database=unused", IPushDelivery? push = null) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            if (push != null) builder.ConfigureServices(services => services.AddSingleton(push));
             builder.UseEnvironment("Development");
             builder.UseSetting("ConnectionStrings:SwapPlay", connection);
             builder.UseSetting("Jwt:Issuer", "test-issuer");
@@ -32,9 +35,14 @@ public class ApiTests
     [InlineData("/profile", "GET")]
     [InlineData("/copies", "GET")]
     [InlineData("/exchanges", "GET")]
+    [InlineData("/exchanges/1/reject", "POST")]
+    [InlineData("/exchanges/1/confirm-return", "POST")]
     [InlineData("/exchanges/1/accept", "POST")]
     [InlineData("/notifications", "GET")]
     [InlineData("/notifications/1/read", "POST")]
+    [InlineData("/notifications/unread-count", "GET")]
+    [InlineData("/devices/push", "PUT")]
+    [InlineData("/devices/push/unregister", "POST")]
     [InlineData("/consoles", "GET")]
     [InlineData("/games", "GET")]
     [InlineData("/library/copies", "GET")]
@@ -59,7 +67,7 @@ public class ApiTests
         using var json = JsonDocument.Parse(await client.GetStringAsync("/swagger/v1/swagger.json"));
         var paths = json.RootElement.GetProperty("paths");
         foreach (var path in new[] { "/auth/login", "/auth/me", "/profile", "/copies", "/copies/{id}", "/copies/{id}/comparison",
-            "/exchanges", "/exchanges/{id}/accept", "/notifications", "/notifications/{id}/read",
+            "/exchanges", "/exchanges/{id}/accept", "/exchanges/{id}/reject", "/exchanges/{id}/confirm-return", "/notifications", "/notifications/{id}/read",
             "/conversations", "/conversations/{id}", "/conversations/direct", "/conversations/{id}/messages", "/conversations/{id}/read",
             "/consoles", "/games", "/library/copies", "/library/copies/{id}", "/wishlist", "/wishlist/{gameId}" })
             Assert.True(paths.TryGetProperty(path, out _), path);

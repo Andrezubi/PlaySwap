@@ -46,6 +46,7 @@ kotlin {
         androidMain.dependencies {
             implementation(project.dependencies.platform(libs.firebase.bom))
             implementation(libs.firebase.config)
+            implementation("com.google.firebase:firebase-messaging")
             implementation(libs.coroutines.play.services)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.compose.uiToolingPreview)

@@ -63,6 +63,42 @@ class LiveExchangeUiTest {
         ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
     }
 
+    private fun openForm() {
+        tag("nav.1").performClick()
+        awaitNode(hasSetTextAction()).performTextInput("Elden")
+        click("Elden Ring", "Elden Ring")
+        click("Request exchange", "Solicitar intercambio")
+        ui.waitUntil(15_000) {
+            ui.onAllNodes(hasTestTag("proposal.submit") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun enterAccount(sofia: Boolean) {
+        val email = if (sofia) "demo.sofia@example.test" else "demo.mateo@example.test"
+        val start = awaitNode(hasTestTag("welcome.login") or hasTestTag("login.email") or hasTestTag("home.inbox"))
+        when {
+            hasTestTag("welcome.login").matches(start.fetchSemanticsNode()) -> {
+                start.performClick()
+                login(email)
+            }
+            hasTestTag("login.email").matches(start.fetchSemanticsNode()) -> login(email)
+            else -> switchAccount(email)
+        }
+        awaitNode(hasText(if (sofia) "Sofía Valenzuela" else "Mateo Claros"))
+    }
+
+    private fun history(en: String, es: String) {
+        click("History", "Historial")
+        label(en, es).assertExists()
+    }
+
+    private fun preview(own: Boolean, sofia: Boolean) {
+        tag("nav.5").performClick()
+        val games = if (sofia) "Elden Ring ↔ God of War Ragnarok" else "God of War Ragnarok ↔ Elden Ring"
+        awaitNode(hasText(games)).assertExists()
+        label(if (own) "You: Hola Mateo" else "Hola Mateo", if (own) "Tú: Hola Mateo" else "Hola Mateo").assertExists()
+    }
+
     private fun active() {
         tag("nav.3").performClick()
         click("Active", "Activos")
@@ -110,6 +146,122 @@ class LiveExchangeUiTest {
                 ui.waitUntil(15_000) { ui.onAllNodes(hasText("Accept") or hasText("Aceptar")).fetchSemanticsNodes().isEmpty() }
                 click("Active", "Activos")
                 label("Accepted", "Aceptado").assertExists()
+            }
+            "visualSofia" -> {
+                tag("nav.4").performClick()
+                click("Settings", "Configuración")
+                tag("language.es").performScrollTo().performClick()
+                awaitNode(hasText("Configuración"))
+                click("Dark", "Oscuro")
+                tag("nav.3").performClick()
+                history("Completed", "Completado")
+                capture("bilateral-history-es")
+                preview(own = true, sofia = true)
+                awaitNode(hasText("Tú: Hola Mateo"))
+                capture("bilateral-chats-es")
+            }
+            "visualAndBack" -> {
+                tag("nav.3").performClick()
+                history("Completed", "Completado")
+                capture("bilateral-history")
+                tag("nav.5").performClick()
+                awaitNode(hasText("Hola Mateo"))
+                capture("bilateral-chats")
+                val display = ui.activity.resources.displayMetrics
+                val y = display.heightPixels / 2
+                val gesture = "input swipe 1 $y ${display.widthPixels / 2} $y 300"
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                    InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(gesture)
+                ).use { it.readBytes() }
+                label("History", "Historial").assertIsDisplayed()
+            }
+            "loginMateo", "loginSofia" -> enterAccount(step == "loginSofia")
+            "newProposal" -> {
+                openForm()
+                tag("proposal.submit").performClick()
+                tag("proposal.confirmation").assertIsDisplayed()
+            }
+            "reject" -> {
+                tag("nav.3").performClick()
+                click("Reject", "Rechazar")
+                ui.waitUntil(10_000) { ui.onAllNodes(hasText("Reject") or hasText("Rechazar")).fetchSemanticsNodes().isEmpty() }
+                history("Rejected", "Rechazada")
+            }
+            "checkRejected" -> {
+                tag("nav.3").performClick()
+                history("Rejected", "Rechazada")
+            }
+            "acceptPending" -> {
+                tag("nav.3").performClick()
+                click("Accept", "Aceptar")
+                ui.waitUntil(10_000) { ui.onAllNodes(hasText("Accept") or hasText("Aceptar")).fetchSemanticsNodes().isEmpty() }
+            }
+            "staleForm" -> {
+                openForm()
+                val ready = ui.activity.filesDir.resolve("stale-form-ready")
+                ready.createNewFile()
+                try {
+                    val repo = org.koin.core.context.GlobalContext.get()
+                        .get<ucb.playswap.feature.exchange.domain.repository.ExchangeRepository>()
+                    kotlinx.coroutines.runBlocking {
+                        kotlinx.coroutines.withTimeout(90_000) {
+                            while (repo.copies(false, "Elden Ring").isNotEmpty()) kotlinx.coroutines.delay(500)
+                        }
+                    }
+                    tag("proposal.submit").performClick()
+                    tag("proposal.error").assertIsDisplayed()
+                    ui.onNodeWithTag("proposal.confirmation").assertDoesNotExist()
+                } finally { ready.delete() }
+            }
+            "sendFromSofia" -> {
+                active()
+                click("Send message", "Enviar mensaje")
+                tag("chat.draft").performTextInput("Hola Mateo")
+                awaitNode(hasTestTag("chat.send") and isEnabled()).performClick()
+                awaitNode(hasText("Hola Mateo") and hasAnyAncestor(hasTestTag("chat.messages"))).assertExists()
+                preview(own = true, sofia = true)
+            }
+            "previewMateo" -> preview(own = false, sofia = false)
+            "readBell" -> {
+                val dot = hasTestTag("home.inbox.unread")
+                ui.waitUntil(15_000) { ui.onAllNodes(dot, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+                tag("home.inbox").performClick()
+                label("You have a new message.", "Tienes un mensaje nuevo.").assertExists()
+                val read = hasText("Mark as read") or hasText("Marcar como leída")
+                while (ui.onAllNodes(read).fetchSemanticsNodes().isNotEmpty()) {
+                    val before = ui.onAllNodes(read).fetchSemanticsNodes().size
+                    ui.onAllNodes(read).onFirst().performClick()
+                    ui.waitUntil(10_000) { ui.onAllNodes(read).fetchSemanticsNodes().size < before }
+                }
+                ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+                tag("home.inbox")
+                ui.waitUntil(10_000) { ui.onAllNodes(dot, useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+                ui.onNodeWithTag("home.inbox").assert(hasContentDescription("Notifications") or hasContentDescription("Notificaciones"))
+            }
+            "confirmFirst", "waiting", "confirmSecond" -> {
+                active()
+                if (step == "waiting") {
+                    val repo = org.koin.core.context.GlobalContext.get()
+                        .get<ucb.playswap.feature.exchange.domain.repository.ExchangeRepository>()
+                    kotlinx.coroutines.runBlocking {
+                        val before = repo.exchanges("active").single()
+                        check(before.returnConfirmedByMe)
+                        repo.confirmReturn(before.id)
+                        check(repo.exchanges("active").single().returnConfirmedByMe)
+                    }
+                }
+                if (step != "waiting") click("Confirm return", "Confirmar devolución")
+                if (step == "confirmSecond") {
+                    ui.waitUntil(10_000) { ui.onAllNodes(hasText("Accepted") or hasText("Aceptado")).fetchSemanticsNodes().isEmpty() }
+                    history("Completed", "Completado")
+                } else label("Waiting for the other person to confirm", "Esperando confirmación de la otra persona").assertExists()
+            }
+            "checkCompleted" -> {
+                tag("nav.3").performClick()
+                history("Completed", "Completado")
+                tag("nav.1").performClick()
+                val title = requireNotNull(args.getString("availableTitle"))
+                awaitNode(hasText(title)).assertExists()
             }
             "checkReceiver" -> active()
             "readAcceptance" -> {

@@ -11,7 +11,7 @@ import ucb.playswap.core.network.*
 import ucb.playswap.feature.exchange.domain.model.*
 import ucb.playswap.feature.exchange.domain.repository.ExchangeRepository
 
-data class ExchangeState(val busy: Boolean = false, val error: Failure? = null,
+data class ExchangeState(val busy: Boolean = false, val changingExchange: Boolean = false, val error: Failure? = null,
     val copies: List<Copy> = emptyList(), val target: Copy? = null, val offered: Set<Long> = emptySet(),
     val comparison: Comparison? = null, val name: String = "", val parameters: AppParameters = CompiledConfig.defaults,
     val days: Int = parameters.defaultDuration, val exchanges: List<ExchangeRow> = emptyList())
@@ -65,7 +65,13 @@ class ExchangeViewModel(
     }
 
     fun loadForm(id: Long) = runLoad {
-        val comparison = repository.comparison(id)
+        mutable.update { it.copy(target = null, comparison = null, copies = emptyList(), offered = emptySet()) }
+        val comparison = try {
+            repository.comparison(id)
+        } catch (e: ApiFailure) {
+            if (e.reason == Failure.Missing) throw ApiFailure(Failure.Conflict)
+            throw e
+        }
         val own = repository.copies(true)
         mutable.update { it.copy(target = comparison.target, comparison = comparison, copies = own, offered = own.take(1).map(Copy::id).toSet()) }
     }
@@ -104,10 +110,18 @@ class ExchangeViewModel(
         mutable.update { it.copy(exchanges = rows) }
     }
 
-    fun accept(id: Long) = write {
-        repository.accept(id)
-        mutable.update { state -> state.copy(exchanges = state.exchanges.filterNot { it.id == id }) }
-        val rows = repository.exchanges("pending")
-        mutable.update { it.copy(exchanges = rows) }
+    fun accept(id: Long) = updateExchange("pending") { repository.accept(id) }
+    fun reject(id: Long) = updateExchange("pending") { repository.reject(id) }
+    fun confirmReturn(id: Long) = updateExchange("active") { repository.confirmReturn(id) }
+
+    private fun updateExchange(tab: String, action: suspend () -> Unit) = write {
+        mutable.update { it.copy(changingExchange = true) }
+        try {
+            action()
+            val rows = repository.exchanges(tab)
+            mutable.update { it.copy(exchanges = rows) }
+        } finally {
+            mutable.update { it.copy(changingExchange = false) }
+        }
     }
 }
