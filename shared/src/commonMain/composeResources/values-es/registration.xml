@@ -67,7 +67,7 @@
     </string>
 
     <string name="register_location_description">
-        Introduce ambas coordenadas o déjalas vacías.
+        Selecciona una zona aproximada donde te gustaría intercambiar juegos. No necesitas compartir la dirección de tu domicilio.
     </string>
 
     <string name="register_latitude">
@@ -79,7 +79,51 @@
     </string>
 
     <string name="register_location_invalid">
-        Introduce una latitud y longitud válidas.
+        Selecciona una ubicación válida.
+    </string>
+
+    <string name="register_location_not_selected">
+        No has seleccionado una ubicación.
+    </string>
+
+    <string name="register_location_selected">
+        Ubicación seleccionada
+    </string>
+
+    <string name="register_location_clear">
+        Quitar ubicación
+    </string>
+
+    <string name="register_map_open">
+        Seleccionar en el mapa
+    </string>
+
+    <string name="register_map_change">
+        Cambiar ubicación
+    </string>
+
+    <string name="register_map_title">
+        Selecciona tu ubicación
+    </string>
+
+    <string name="register_map_instructions">
+        Toca el mapa o arrastra el marcador para seleccionar tu ubicación.
+    </string>
+
+    <string name="register_map_loading">
+        Cargando mapa...
+    </string>
+
+    <string name="register_map_error">
+        No se pudo cargar el mapa. Comprueba tu conexión a internet.
+    </string>
+
+    <string name="register_map_cancel">
+        Cancelar
+    </string>
+
+    <string name="register_map_confirm">
+        Confirmar ubicación
     </string>
 
     <string name="register_biography">

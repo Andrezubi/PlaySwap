@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,10 +19,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,6 +34,7 @@ import ucb.playswap.core.theme.PinIcon
 import ucb.playswap.core.theme.FailureText
 import ucb.playswap.feature.auth.domain.model.GeoLocation
 import ucb.playswap.feature.auth.domain.model.RegisterData
+import ucb.playswap.feature.auth.presentation.component.LocationPicker
 import ucb.playswap.feature.auth.presentation.viewmodel.AuthEvent
 import ucb.playswap.feature.auth.presentation.viewmodel.AuthViewModel
 
@@ -45,7 +46,7 @@ private val RegistrationGreen = Color(0xFF00D9A6)
 private val RegistrationPurple = Color(0xFF8B5CF6)
 
 // =========================================
-// CONSOLE SELECTION SCREEN
+// CONSOLE SELECTION
 // =========================================
 
 @Composable
@@ -150,11 +151,13 @@ fun RegistrationConsoleSelectionScreen(
 
                     OutlinedButton(
                         onClick = {
+
                             viewModel.emitEvent(
                                 AuthEvent.LoadConsoles
                             )
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier =
+                            Modifier.fillMaxWidth()
                     ) {
 
                         Text(
@@ -171,7 +174,8 @@ fun RegistrationConsoleSelectionScreen(
                         text = stringResource(
                             Res.string.register_no_consoles
                         ),
-                        color = RegistrationSecondaryText
+                        color =
+                            RegistrationSecondaryText
                     )
                 }
 
@@ -236,7 +240,8 @@ fun RegistrationConsoleSelectionScreen(
                                 ) {
 
                                     Row(
-                                        modifier = Modifier.weight(1f),
+                                        modifier =
+                                            Modifier.weight(1f),
                                         verticalAlignment =
                                             Alignment.CenterVertically
                                     ) {
@@ -247,10 +252,13 @@ fun RegistrationConsoleSelectionScreen(
                                                 .clip(CircleShape)
                                                 .background(
                                                     if (selected) {
+
                                                         RegistrationGreen.copy(
                                                             alpha = 0.2f
                                                         )
+
                                                     } else {
+
                                                         RegistrationBorder
                                                     }
                                                 ),
@@ -275,7 +283,9 @@ fun RegistrationConsoleSelectionScreen(
                                                         .clip(CircleShape)
                                                         .background(
                                                             RegistrationSecondaryText
-                                                                .copy(alpha = 0.4f)
+                                                                .copy(
+                                                                    alpha = 0.4f
+                                                                )
                                                         )
                                                 )
                                             }
@@ -355,7 +365,7 @@ fun RegistrationConsoleSelectionScreen(
 }
 
 // =========================================
-// PROFILE CREATION SCREEN
+// PROFILE CREATION
 // =========================================
 
 @Composable
@@ -384,8 +394,7 @@ fun RegistrationProfileScreen(
         mutableStateOf("")
     }
 
-    // Do not persist the password using
-    // rememberSaveable or local storage.
+    // Never persist passwords.
 
     var password by remember {
         mutableStateOf("")
@@ -399,28 +408,45 @@ fun RegistrationProfileScreen(
         mutableStateOf("")
     }
 
-    // Prepared for the interactive map
-    // in the next implementation delivery.
+    // =====================================
+    // MAP COORDINATES
+    // =====================================
 
-    var latitudeText by rememberSaveable {
-        mutableStateOf("")
+    var latitude by rememberSaveable {
+        mutableStateOf<Double?>(null)
     }
 
-    var longitudeText by rememberSaveable {
-        mutableStateOf("")
+    var longitude by rememberSaveable {
+        mutableStateOf<Double?>(null)
     }
+
+    val selectedLocation =
+        latitude?.let { lat ->
+
+            longitude?.let { lon ->
+
+                GeoLocation(
+                    latitude = lat,
+                    longitude = lon
+                )
+            }
+        }
 
     var passwordMismatch by remember {
         mutableStateOf(false)
     }
 
-    var locationError by remember {
-        mutableStateOf(false)
-    }
+    val formEnabled =
+        !state.isLoading &&
+                !state.registrationCompleted
 
-    LaunchedEffect(viewModel) {
+    // Registration success.
 
-        viewModel.registrationSuccess.collect {
+    LaunchedEffect(
+        state.registrationCompleted
+    ) {
+
+        if (state.registrationCompleted) {
 
             password = ""
 
@@ -484,7 +510,7 @@ fun RegistrationProfileScreen(
             )
 
             // =====================================
-            // PROFILE PICTURE PLACEHOLDER
+            // PROFILE PICTURE
             // =====================================
 
             Row(
@@ -496,13 +522,18 @@ fun RegistrationProfileScreen(
                     modifier = Modifier
                         .size(64.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF181818)),
-                    contentAlignment = Alignment.Center
+                        .background(
+                            Color(0xFF181818)
+                        ),
+                    contentAlignment =
+                        Alignment.Center
                 ) {
 
                     PersonIcon(
-                        modifier = Modifier.size(32.dp),
-                        color = RegistrationGreen
+                        modifier =
+                            Modifier.size(32.dp),
+                        color =
+                            RegistrationGreen
                     )
                 }
 
@@ -553,12 +584,12 @@ fun RegistrationProfileScreen(
                         AuthEvent.ClearError
                     )
                 },
-                enabled = !state.isLoading,
+                enabled = formEnabled,
                 testTag = "register.username"
             )
 
             // =====================================
-            // FIRST NAME
+            // NAME
             // =====================================
 
             RegistrationField(
@@ -566,13 +597,16 @@ fun RegistrationProfileScreen(
                     Res.string.register_name
                 ),
                 value = name,
-                onValueChange = { name = it },
-                enabled = !state.isLoading,
+                onValueChange = {
+
+                    name = it
+                },
+                enabled = formEnabled,
                 testTag = "register.name"
             )
 
             // =====================================
-            // LAST NAME
+            // LASTNAME
             // =====================================
 
             RegistrationField(
@@ -580,8 +614,11 @@ fun RegistrationProfileScreen(
                     Res.string.register_lastname
                 ),
                 value = lastname,
-                onValueChange = { lastname = it },
-                enabled = !state.isLoading,
+                onValueChange = {
+
+                    lastname = it
+                },
+                enabled = formEnabled,
                 testTag = "register.lastname"
             )
 
@@ -603,7 +640,7 @@ fun RegistrationProfileScreen(
                     )
                 },
                 keyboardType = KeyboardType.Email,
-                enabled = !state.isLoading,
+                enabled = formEnabled,
                 testTag = "register.email"
             )
 
@@ -623,9 +660,8 @@ fun RegistrationProfileScreen(
                     passwordMismatch = false
                 },
                 isPassword = true,
-                keyboardType =
-                    KeyboardType.Password,
-                enabled = !state.isLoading,
+                keyboardType = KeyboardType.Password,
+                enabled = formEnabled,
                 testTag = "register.password"
             )
 
@@ -641,9 +677,8 @@ fun RegistrationProfileScreen(
                     passwordMismatch = false
                 },
                 isPassword = true,
-                keyboardType =
-                    KeyboardType.Password,
-                enabled = !state.isLoading,
+                keyboardType = KeyboardType.Password,
+                enabled = formEnabled,
                 testTag = "register.confirmPassword",
                 isError = passwordMismatch
             )
@@ -654,7 +689,8 @@ fun RegistrationProfileScreen(
                     text = stringResource(
                         Res.string.register_password_mismatch
                     ),
-                    color = MaterialTheme.colorScheme.error,
+                    color =
+                        MaterialTheme.colorScheme.error,
                     fontSize = 12.sp
                 )
 
@@ -664,9 +700,7 @@ fun RegistrationProfileScreen(
             }
 
             // =====================================
-            // LOCATION
-            // Temporary coordinate input.
-            // Replaced by the map in delivery 3.
+            // INTERACTIVE LOCATION MAP
             // =====================================
 
             Row(
@@ -703,76 +737,39 @@ fun RegistrationProfileScreen(
                     Res.string.register_location_description
                 ),
                 fontSize = 12.sp,
-                color = RegistrationSecondaryText
+                color =
+                    RegistrationSecondaryText
             )
 
             Spacer(
                 modifier = Modifier.height(12.dp)
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement =
-                    Arrangement.spacedBy(12.dp)
-            ) {
+            LocationPicker(
 
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
+                location = selectedLocation,
 
-                    RegistrationField(
-                        label = stringResource(
-                            Res.string.register_latitude
-                        ),
-                        value = latitudeText,
-                        onValueChange = {
+                onLocationChanged = { location ->
 
-                            latitudeText = it
+                    latitude = location?.latitude
 
-                            locationError = false
-                        },
-                        enabled = !state.isLoading,
-                        testTag = "register.latitude",
-                        isError = locationError
+                    longitude = location?.longitude
+
+                    viewModel.emitEvent(
+                        AuthEvent.ClearError
                     )
-                }
+                },
 
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
+                enabled = formEnabled,
 
-                    RegistrationField(
-                        label = stringResource(
-                            Res.string.register_longitude
-                        ),
-                        value = longitudeText,
-                        onValueChange = {
-
-                            longitudeText = it
-
-                            locationError = false
-                        },
-                        enabled = !state.isLoading,
-                        testTag = "register.longitude",
-                        isError = locationError
-                    )
-                }
-            }
-
-            if (locationError) {
-
-                Text(
-                    text = stringResource(
-                        Res.string.register_location_invalid
-                    ),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.error
+                modifier = Modifier.testTag(
+                    "register.location"
                 )
+            )
 
-                Spacer(
-                    modifier = Modifier.height(12.dp)
-                )
-            }
+            Spacer(
+                modifier = Modifier.height(24.dp)
+            )
 
             // =====================================
             // BIOGRAPHY
@@ -791,7 +788,7 @@ fun RegistrationProfileScreen(
                     }
                 },
                 singleLine = false,
-                enabled = !state.isLoading,
+                enabled = formEnabled,
                 testTag = "register.biography",
                 minLines = 4
             )
@@ -805,7 +802,7 @@ fun RegistrationProfileScreen(
             )
 
             // =====================================
-            // API ERROR
+            // ERROR HANDLING
             // =====================================
 
             state.error?.let { failure ->
@@ -836,9 +833,7 @@ fun RegistrationProfileScreen(
                 text = stringResource(
                     Res.string.register_create_profile
                 ),
-                enabled =
-                    !state.isLoading &&
-                            !state.registrationCompleted,
+                enabled = formEnabled,
                 loading = state.isLoading,
                 testTag = "register.submit",
                 onClick = submit@{
@@ -851,75 +846,27 @@ fun RegistrationProfileScreen(
                         return@submit
                     }
 
-                    val hasLatitude =
-                        latitudeText.isNotBlank()
-
-                    val hasLongitude =
-                        longitudeText.isNotBlank()
-
-                    locationError =
-                        hasLatitude != hasLongitude
-
-                    if (locationError) {
-
-                        return@submit
-                    }
-
-                    var selectedLocation:
-                            GeoLocation? = null
-
-                    if (hasLatitude && hasLongitude) {
-
-                        val latitude =
-                            latitudeText
-                                .trim()
-                                .replace(',', '.')
-                                .toDoubleOrNull()
-
-                        val longitude =
-                            longitudeText
-                                .trim()
-                                .replace(',', '.')
-                                .toDoubleOrNull()
-
-                        if (
-                            latitude == null ||
-                            longitude == null
-                        ) {
-
-                            locationError = true
-
-                            return@submit
-                        }
-
-                        val location =
-                            GeoLocation(
-                                latitude = latitude,
-                                longitude = longitude
-                            )
-
-                        if (!location.isValid()) {
-
-                            locationError = true
-
-                            return@submit
-                        }
-
-                        selectedLocation = location
-                    }
-
                     val data = RegisterData(
+
                         username = username,
+
                         name = name,
+
                         lastname = lastname,
+
                         email = email,
+
                         password = password,
+
                         biography = biography,
+
                         location = selectedLocation,
+
                         consoleIds = consoleIds
                     )
 
                     viewModel.emitEvent(
+
                         AuthEvent.OnRegister(data)
                     )
                 }
@@ -933,7 +880,7 @@ fun RegistrationProfileScreen(
 }
 
 // =========================================
-// REUSABLE REGISTRATION COMPONENTS
+// REGISTRATION PROGRESS
 // =========================================
 
 @Composable
@@ -957,6 +904,10 @@ private fun RegistrationProgress(
         )
     }
 }
+
+// =========================================
+// REGISTRATION TEXT FIELD
+// =========================================
 
 @Composable
 private fun RegistrationField(
@@ -995,8 +946,11 @@ private fun RegistrationField(
         shape = RoundedCornerShape(12.dp),
         visualTransformation =
             if (isPassword) {
+
                 PasswordVisualTransformation()
+
             } else {
+
                 VisualTransformation.None
             },
         keyboardOptions = KeyboardOptions(
@@ -1017,6 +971,10 @@ private fun RegistrationField(
         modifier = Modifier.height(16.dp)
     )
 }
+
+// =========================================
+// REGISTRATION BUTTON
+// =========================================
 
 @Composable
 private fun RegistrationButton(
@@ -1044,8 +1002,11 @@ private fun RegistrationButton(
             .clip(RoundedCornerShape(28.dp))
             .background(
                 if (enabled || loading) {
+
                     gradient
+
                 } else {
+
                     Brush.horizontalGradient(
                         listOf(
                             RegistrationBorder,

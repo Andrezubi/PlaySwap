@@ -67,7 +67,7 @@
     </string>
 
     <string name="register_location_description">
-        Enter both coordinates or leave them empty.
+        Select an approximate area where you would like to exchange games. You do not need to share your home address.
     </string>
 
     <string name="register_latitude">
@@ -79,7 +79,51 @@
     </string>
 
     <string name="register_location_invalid">
-        Enter a valid latitude and longitude.
+        Select a valid location.
+    </string>
+
+    <string name="register_location_not_selected">
+        No location selected.
+    </string>
+
+    <string name="register_location_selected">
+        Location selected
+    </string>
+
+    <string name="register_location_clear">
+        Remove location
+    </string>
+
+    <string name="register_map_open">
+        Select on map
+    </string>
+
+    <string name="register_map_change">
+        Change location
+    </string>
+
+    <string name="register_map_title">
+        Select your location
+    </string>
+
+    <string name="register_map_instructions">
+        Tap the map or drag the marker to choose your location.
+    </string>
+
+    <string name="register_map_loading">
+        Loading map...
+    </string>
+
+    <string name="register_map_error">
+        Unable to load the map. Check your internet connection.
+    </string>
+
+    <string name="register_map_cancel">
+        Cancel
+    </string>
+
+    <string name="register_map_confirm">
+        Confirm location
     </string>
 
     <string name="register_biography">
