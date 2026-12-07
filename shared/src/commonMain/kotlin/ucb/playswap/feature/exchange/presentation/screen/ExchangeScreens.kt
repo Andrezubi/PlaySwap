@@ -42,12 +42,14 @@ fun RequestFormScreen(
     gameId: String,
     onBack: () -> Unit,
     onSubmitRequest: () -> Unit,
-    viewModel: ExchangeViewModel = koinViewModel()
+    viewModel: ExchangeViewModel = koinViewModel(),
+    initialOfferedId: Long? = null,
+    initialRequestedId: Long? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var custom by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(gameId) {
-        viewModel.loadForm(gameId.toLong())
+    LaunchedEffect(gameId, initialOfferedId, initialRequestedId) {
+        viewModel.loadForm(gameId.toLong(), initialOfferedId, initialRequestedId)
         viewModel.refreshParameters()
     }
     LaunchedEffect(viewModel) { viewModel.confirmation.collect { onSubmitRequest() } }
@@ -93,27 +95,58 @@ fun RequestFormScreen(
                     label = { Text(if (state.days in state.parameters.durationOptions) stringResource(Res.string.custom)
                         else stringResource(Res.string.days, state.days)) })
             }
-            Spacer(Modifier.height(24.dp))
-            Card(modifier = Modifier.fillMaxWidth().weight(1f, fill = false), shape = RoundedCornerShape(16.dp)) {
+            Spacer(Modifier.height(16.dp))
+            Card(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                    Text(stringResource(Res.string.games_selected), fontSize = 11.sp)
                     state.target?.let { target ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Cover(target.title)
-                            Text(target.title, Modifier.padding(8.dp))
+                        Text(stringResource(Res.string.choose_theirs, target.ownerName), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.height(6.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            state.theirCopies.forEach { copy ->
+                                val selected = copy.id in state.requested
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { viewModel.selectRequested(copy.id) },
+                                    leadingIcon = if (selected) {
+                                        { CheckIcon(Modifier.size(16.dp), MaterialTheme.colorScheme.primary) }
+                                    } else null,
+                                    label = {
+                                        Column(Modifier.padding(vertical = 2.dp)) {
+                                            Text(copy.title)
+                                            Text(copy.console, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                )
+                            }
                         }
+                        Spacer(Modifier.height(16.dp))
                     }
-                    Text(stringResource(Res.string.choose))
-                    state.copies.forEach { copy ->
-                        FilterChip(selected = copy.id in state.offered, onClick = { viewModel.select(copy.id) },
-                            label = { Text(copy.title) })
+                    Text(stringResource(Res.string.choose_yours), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        state.copies.forEach { copy ->
+                            val selected = copy.id in state.offered
+                            FilterChip(
+                                selected = selected,
+                                onClick = { viewModel.select(copy.id) },
+                                leadingIcon = if (selected) {
+                                    { CheckIcon(Modifier.size(16.dp), MaterialTheme.colorScheme.secondary) }
+                                } else null,
+                                label = {
+                                    Column(Modifier.padding(vertical = 2.dp)) {
+                                        Text(copy.title)
+                                        Text(copy.console, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            )
+                        }
                     }
                     if (!state.busy && state.copies.isEmpty()) Text(stringResource(Res.string.empty_copies))
                 }
             }
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(16.dp))
             PlaySwapAction(stringResource(Res.string.submit), viewModel::submit, Modifier.testTag("proposal.submit"),
-                enabled = state.target != null && !state.busy && state.offered.isNotEmpty())
+                enabled = state.target != null && !state.busy && state.offered.isNotEmpty() && state.requested.isNotEmpty())
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedButton(
                 onClick = onBack,

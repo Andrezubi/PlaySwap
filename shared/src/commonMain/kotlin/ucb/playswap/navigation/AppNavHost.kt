@@ -102,7 +102,9 @@ fun AppNavHost(
                 MatchDetailScreen(
                     gameId = route.gameId,
                     onBack = { navController.popBackStack() },
-                    onRequestSwap = { navController.navigate(NavRoute.RequestForm(route.gameId)) },
+                    onRequestSwap = { offeredId, requestedId ->
+                        navController.navigate(NavRoute.RequestForm(route.gameId, offeredId, requestedId))
+                    },
                     onNavigateChat = { peer -> navController.navigate(NavRoute.Chat(peerId = peer)) }
                 )
             }
@@ -119,7 +121,9 @@ fun AppNavHost(
                 RequestFormScreen(
                     gameId = route.gameId,
                     onBack = { navController.popBackStack() },
-                    onSubmitRequest = { navController.navigate(NavRoute.RequestSent) }
+                    onSubmitRequest = { navController.navigate(NavRoute.RequestSent) },
+                    initialOfferedId = route.offeredId,
+                    initialRequestedId = route.requestedId
                 )
             }
             composable<NavRoute.RequestSent> {

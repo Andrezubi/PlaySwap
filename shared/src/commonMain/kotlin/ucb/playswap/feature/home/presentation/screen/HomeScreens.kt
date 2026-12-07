@@ -46,7 +46,10 @@ import ucb.playswap.core.theme.*
 fun HomeFeedScreen(onNavigateToNotifications: () -> Unit, onNavigateToDetail: (String) -> Unit) {
     val vm = koinViewModel<ExchangeViewModel>(key = "home")
     val state by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(vm) { vm.catalog("", includeName = true) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(vm) {
+        vm.matches("", includeName = true)
+        onPauseOrDispose { }
+    }
     val notifications = koinInject<NotificationRepository>()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var hasUnread by remember { mutableStateOf(false) }
@@ -123,8 +126,10 @@ fun HomeFeedScreen(onNavigateToNotifications: () -> Unit, onNavigateToDetail: (S
                 Spacer(modifier = Modifier.height(8.dp))
             }
             item {
-                LoadStatus(state) { vm.catalog("", includeName = true) }
-                if (!state.busy && state.error == null && state.copies.isEmpty()) Text(stringResource(Res.string.empty_copies))
+                LoadStatus(state) { vm.matches("", includeName = true) }
+                if (!state.busy && state.error == null && state.copies.isEmpty()) {
+                    Text(stringResource(Res.string.empty_matches), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             items(state.copies, key = { it.id }) { copy ->
                 Card(modifier = Modifier.fillMaxWidth().clickable { onNavigateToDetail(copy.id.toString()) },
@@ -133,7 +138,20 @@ fun HomeFeedScreen(onNavigateToNotifications: () -> Unit, onNavigateToDetail: (S
                     Column(Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             PersonIcon(Modifier.size(40.dp), MaterialTheme.colorScheme.secondary)
-                            Text(copy.ownerName, Modifier.padding(start = 10.dp), fontWeight = FontWeight.Bold)
+                            Text(copy.ownerName, Modifier.weight(1f).padding(start = 10.dp), fontWeight = FontWeight.Bold)
+                            copy.matchType?.let { type ->
+                                val isTotal = type == "Total"
+                                val accent = if (isTotal) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+                                Surface(shape = RoundedCornerShape(8.dp), color = accent.copy(alpha = 0.15f)) {
+                                    Text(
+                                        stringResource(if (isTotal) Res.string.match_total else Res.string.match_partial),
+                                        Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accent
+                                    )
+                                }
+                            }
                         }
                         Spacer(Modifier.height(14.dp))
                         Text(stringResource(Res.string.available), fontSize = 11.sp)

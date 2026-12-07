@@ -12,7 +12,8 @@ import ucb.playswap.feature.exchange.domain.model.*
 import ucb.playswap.feature.exchange.domain.repository.ExchangeRepository
 
 data class ExchangeState(val busy: Boolean = false, val changingExchange: Boolean = false, val error: Failure? = null,
-    val copies: List<Copy> = emptyList(), val target: Copy? = null, val offered: Set<Long> = emptySet(),
+    val copies: List<Copy> = emptyList(), val theirCopies: List<Copy> = emptyList(), val target: Copy? = null,
+    val offered: Set<Long> = emptySet(), val requested: Set<Long> = emptySet(),
     val comparison: Comparison? = null, val name: String = "", val parameters: AppParameters = CompiledConfig.defaults,
     val days: Int = parameters.defaultDuration, val exchanges: List<ExchangeRow> = emptyList())
 
@@ -64,8 +65,21 @@ class ExchangeViewModel(
         mutable.update { it.copy(copies = copies, name = name) }
     }
 
-    fun loadForm(id: Long) = runLoad {
-        mutable.update { it.copy(target = null, comparison = null, copies = emptyList(), offered = emptySet()) }
+    fun matches(query: String = "", includeName: Boolean = false, console: String? = null) = runLoad {
+        val name = if (includeName) repository.currentName() else state.value.name
+        val copies = repository.matches(query, console)
+        mutable.update { it.copy(copies = copies, name = name) }
+    }
+
+    fun loadForm(
+        id: Long,
+        initialOfferedId: Long? = null,
+        initialRequestedId: Long? = null
+    ) = runLoad {
+        mutable.update {
+            it.copy(target = null, theirCopies = emptyList(), comparison = null, copies = emptyList(),
+                offered = emptySet(), requested = emptySet())
+        }
         val comparison = try {
             repository.comparison(id)
         } catch (e: ApiFailure) {
@@ -73,12 +87,31 @@ class ExchangeViewModel(
             throw e
         }
         val own = repository.copies(true)
-        mutable.update { it.copy(target = comparison.target, comparison = comparison, copies = own, offered = own.take(1).map(Copy::id).toSet()) }
+        val theirCopies = comparison.theirCopies.ifEmpty { listOf(comparison.target) }
+        val offeredId = initialOfferedId?.takeIf { idCandidate -> own.any { it.id == idCandidate } }
+            ?: own.firstOrNull()?.id
+        val requestedId = initialRequestedId?.takeIf { idCandidate -> theirCopies.any { it.id == idCandidate } }
+            ?: comparison.target.id
+        mutable.update {
+            it.copy(
+                target = comparison.target,
+                theirCopies = theirCopies,
+                comparison = comparison,
+                copies = own,
+                offered = offeredId?.let(::setOf) ?: emptySet(),
+                requested = setOf(requestedId)
+            )
+        }
     }
 
     fun select(id: Long) {
         if (state.value.busy) return
-        mutable.update { it.copy(offered = if (id in it.offered) it.offered - id else it.offered + id) }
+        mutable.update { it.copy(offered = setOf(id)) }
+    }
+
+    fun selectRequested(id: Long) {
+        if (state.value.busy) return
+        mutable.update { it.copy(requested = setOf(id)) }
     }
 
     fun duration(days: Int) {
@@ -98,7 +131,7 @@ class ExchangeViewModel(
     fun submit() = write {
         val form = state.value
         val target = form.target ?: throw ApiFailure(Failure.Validation)
-        val proposal = Proposal(target.ownerId, form.offered.toList(), listOf(target.id), form.days)
+        val proposal = Proposal(target.ownerId, form.offered.toList(), form.requested.toList(), form.days)
         if (!proposal.valid()) throw ApiFailure(Failure.Validation)
         repository.propose(proposal)
         submitted.emit(Unit)

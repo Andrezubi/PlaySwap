@@ -15,7 +15,11 @@ sealed interface NavRoute {
     @Serializable data class MatchDetail(val gameId: String) : NavRoute
     @Serializable data object MyGames : NavRoute
     @Serializable data class AddGame(val target: String) : NavRoute
-    @Serializable data class RequestForm(val gameId: String) : NavRoute
+    @Serializable data class RequestForm(
+        val gameId: String,
+        val offeredId: Long? = null,
+        val requestedId: Long? = null
+    ) : NavRoute
     @Serializable data object RequestSent : NavRoute
     @Serializable data object ExchangesList : NavRoute
     @Serializable data class RelatedExchanges(val counterpartId: Long) : NavRoute
