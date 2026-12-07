@@ -410,3 +410,58 @@ Results must be updated after executing the tests.
 
 Do not include passwords, JWT tokens or private
 residential locations in the evidence.
+
+
+## 16. Design System Integration
+
+The profile registration and location picker reuse
+the official PlaySwap Design System.
+
+### Shared theme
+
+- PlaySwapTheme
+- MaterialTheme.colorScheme
+- MaterialTheme.typography
+- MaterialTheme.shapes
+- ScreenPadding
+- ExchangeHeading
+
+### Shared components
+
+- PlaySwapAction
+- PlaySwapFormField
+- PlaySwapProgress
+- PlaySwapLoadingAction
+- PlaySwapSpacing
+- CheckIcon
+- PersonIcon
+- PinIcon
+- FailureText
+
+### Map integration
+
+The interactive map receives its visual palette
+from MaterialTheme.colorScheme.
+
+The Android WebView and iOS WKWebView reuse the
+active PlaySwap theme.
+
+Leaflet controls and the geographic marker use
+CSS variables generated from the shared palette.
+
+OpenStreetMap tiles retain their original
+cartographic appearance.
+
+No independent application color palette
+is defined in the registration screens.
+
+### Verification
+
+- [ ] Dark theme verified.
+- [ ] Light theme verified.
+- [ ] Registration screens verified.
+- [ ] Map controls verified.
+- [ ] Automated regression tests passed.
+- [ ] Visual consistency with official Figma verified.
+
+Implementation provided; verification pending.

@@ -1,4 +1,3 @@
-
 ---
 
 ## Profile registration and interactive location picker
@@ -105,3 +104,49 @@ See [Profile registration and location picker](docs/profile-registration.md).
 - Visual parity with the official design requires review.
 - Entity Framework boolean default warnings remain under
   the existing backend configuration.
+
+
+## Profile Registration — Design System Integration
+
+The registration screens and interactive location
+picker were refactored to reuse the existing
+PlaySwap Design System.
+
+### Changes
+
+- [x] Remove independent registration color constants.
+- [x] Reuse MaterialTheme.colorScheme.
+- [x] Reuse MaterialTheme.typography.
+- [x] Reuse MaterialTheme.shapes.
+- [x] Reuse PlaySwapAction.
+- [x] Centralize registration form components.
+- [x] Centralize shared spacing tokens.
+- [x] Reuse official application icons.
+- [x] Apply the shared palette to Leaflet controls.
+- [x] Apply the shared palette to Android WebView.
+- [x] Apply the shared palette to iOS WKWebView.
+- [ ] Verify the Light theme on Android.
+- [ ] Verify the Dark theme on Android.
+- [ ] Verify visual consistency with Figma.
+- [ ] Execute regression tests.
+- [ ] Capture updated visual evidence.
+
+### Design System files
+
+- core/theme/PlaySwapTheme.kt
+- core/theme/PlaySwapAction.kt
+- core/theme/PlaySwapIcons.kt
+- core/theme/PlaySwapForm.kt
+- core/theme/FailureText.kt
+
+### Validation status
+
+Implementation provided.
+
+Build, automated tests and visual verification
+remain pending until actual results are recorded.
+
+No new dependencies or database schema changes.
+
+Existing localized resources are preserved.
+External Localize integration is unchanged.

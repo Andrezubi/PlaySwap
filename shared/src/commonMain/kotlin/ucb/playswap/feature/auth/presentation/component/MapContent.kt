@@ -1,8 +1,63 @@
 package ucb.playswap.feature.auth.presentation.component
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import ucb.playswap.feature.auth.domain.model.GeoLocation
 
 internal const val MAP_BRIDGE_NAME = "PlaySwapMap"
+
+internal data class MapPalette(
+    val background: String,
+    val surface: String,
+    val surfaceVariant: String,
+    val onSurface: String,
+    val onSurfaceVariant: String,
+    val primary: String,
+    val secondary: String,
+    val outline: String
+)
+
+private fun Color.toCssColor(): String {
+
+    val rgb = toArgb() and 0x00FFFFFF
+
+    return "#" + rgb.toString(16)
+        .padStart(6, '0')
+}
+
+@Composable
+internal fun currentMapPalette(): MapPalette {
+
+    val colors = MaterialTheme.colorScheme
+
+    return MapPalette(
+        background =
+            colors.background.toCssColor(),
+
+        surface =
+            colors.surface.toCssColor(),
+
+        surfaceVariant =
+            colors.surfaceVariant.toCssColor(),
+
+        onSurface =
+            colors.onSurface.toCssColor(),
+
+        onSurfaceVariant =
+            colors.onSurfaceVariant.toCssColor(),
+
+        primary =
+            colors.primary.toCssColor(),
+
+        secondary =
+            colors.secondary.toCssColor(),
+
+        outline =
+            colors.outlineVariant.toCssColor()
+    )
+}
 
 internal fun parseMapLocation(
     message: String
@@ -14,16 +69,19 @@ internal fun parseMapLocation(
         return null
     }
 
-    val latitude = parts[0].toDoubleOrNull()
-        ?: return null
+    val latitude =
+        parts[0].toDoubleOrNull()
+            ?: return null
 
-    val longitude = parts[1].toDoubleOrNull()
-        ?: return null
+    val longitude =
+        parts[1].toDoubleOrNull()
+            ?: return null
 
     return GeoLocation(
         latitude = latitude,
         longitude = longitude
     ).takeIf {
+
         it.isValid()
     }
 }
@@ -48,10 +106,9 @@ internal fun handleMapMessage(
 
         message.startsWith("location:") -> {
 
-            val coordinates =
+            parseMapLocation(
                 message.removePrefix("location:")
-
-            parseMapLocation(coordinates)?.let {
+            )?.let {
 
                 onLocationSelected(it)
             }
@@ -60,14 +117,13 @@ internal fun handleMapMessage(
 }
 
 internal fun buildMapHtml(
-    initialLocation: GeoLocation?
+    initialLocation: GeoLocation?,
+    palette: MapPalette? = null
 ): String {
 
     val location = initialLocation?.takeIf {
         it.isValid()
     }
-
-    // Default map center: Cochabamba, Bolivia.
 
     val latitude =
         location?.latitude ?: -17.3895
@@ -75,9 +131,32 @@ internal fun buildMapHtml(
     val longitude =
         location?.longitude ?: -66.1568
 
-    val hasSelection = location != null
+    val hasSelection =
+        location != null
 
-    val zoom = if (hasSelection) 16 else 13
+    val zoom =
+        if (hasSelection) 16 else 13
+
+    val background =
+        palette?.background ?: "transparent"
+
+    val surface =
+        palette?.surface ?: "transparent"
+
+    val surfaceVariant =
+        palette?.surfaceVariant ?: "transparent"
+
+    val onSurface =
+        palette?.onSurface ?: "inherit"
+
+    val onSurfaceVariant =
+        palette?.onSurfaceVariant ?: "inherit"
+
+    val secondary =
+        palette?.secondary ?: "currentColor"
+
+    val outline =
+        palette?.outline ?: "currentColor"
 
     return """
         <!DOCTYPE html>
@@ -120,6 +199,16 @@ internal fun buildMapHtml(
 
             <style>
 
+                :root {
+                    --ps-background: $background;
+                    --ps-surface: $surface;
+                    --ps-surface-variant: $surfaceVariant;
+                    --ps-on-surface: $onSurface;
+                    --ps-on-surface-variant: $onSurfaceVariant;
+                    --ps-secondary: $secondary;
+                    --ps-outline: $outline;
+                }
+
                 html,
                 body {
                     margin: 0;
@@ -127,25 +216,62 @@ internal fun buildMapHtml(
                     width: 100%;
                     height: 100%;
                     overflow: hidden;
-                    background: #121218;
+                    background: var(--ps-background);
+                    color: var(--ps-on-surface);
                 }
 
                 #map {
                     width: 100%;
                     height: 100%;
-                    background: #202029;
-                }
-
-                .leaflet-control-zoom a {
-                    color: #121218;
+                    background: var(--ps-surface-variant);
                 }
 
                 .leaflet-container {
-                    font-family: Arial, sans-serif;
+                    font-family: system-ui, sans-serif;
                 }
 
+                .leaflet-bar {
+                    border-color: var(--ps-outline);
+                }
+
+                .leaflet-control-zoom a {
+                    background: var(--ps-surface);
+                    color: var(--ps-on-surface);
+                    border-color: var(--ps-outline);
+                }
+
+                .leaflet-control-zoom a:hover {
+                    background: var(--ps-surface-variant);
+                    color: var(--ps-secondary);
+                }
+
+                .leaflet-control-zoom a.leaflet-disabled {
+                    background: var(--ps-surface-variant);
+                    color: var(--ps-on-surface-variant);
+                }
+
+                .leaflet-container
                 .leaflet-control-attribution {
+
+                    background: var(--ps-surface);
+
+                    color: var(--ps-on-surface-variant);
+
                     font-size: 10px;
+                }
+
+                .leaflet-control-attribution a {
+                    color: var(--ps-secondary);
+                }
+
+                .playswap-map-pin {
+                    background: var(--ps-secondary);
+                    border: 3px solid var(--ps-surface);
+                    border-radius: 50% 50% 50% 0;
+                    transform: rotate(-45deg);
+                    box-sizing: border-box;
+                    width: 28px;
+                    height: 28px;
                 }
 
             </style>
@@ -162,8 +288,6 @@ internal fun buildMapHtml(
 
                 function sendMessage(message) {
 
-                    // Android WebView bridge.
-
                     if (
                         window.PlaySwapMap &&
                         typeof window.PlaySwapMap.send === "function"
@@ -173,8 +297,6 @@ internal fun buildMapHtml(
 
                         return;
                     }
-
-                    // iOS WKWebView bridge.
 
                     if (
                         window.webkit &&
@@ -223,7 +345,6 @@ internal fun buildMapHtml(
                             ],
 
                             initialZoom
-
                         );
 
                         map.attributionControl
@@ -237,7 +358,7 @@ internal fun buildMapHtml(
                                 maxZoom: 19,
 
                                 attribution:
-                                    "&copy; OpenStreetMap contributors"
+                                    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
                             }
                         );
 
@@ -255,6 +376,18 @@ internal fun buildMapHtml(
 
                         tiles.addTo(map);
 
+                        const markerIcon = L.divIcon({
+
+                            className: "",
+
+                            html:
+                                '<div class="playswap-map-pin"></div>',
+
+                            iconSize: [28, 28],
+
+                            iconAnchor: [14, 28]
+                        });
+
                         let marker = null;
 
                         function updateMarker(latlng) {
@@ -262,10 +395,15 @@ internal fun buildMapHtml(
                             if (marker === null) {
 
                                 marker = L.marker(
+
                                     latlng,
+
                                     {
-                                        draggable: true
+                                        draggable: true,
+
+                                        icon: markerIcon
                                     }
+
                                 ).addTo(map);
 
                                 marker.on(
@@ -300,6 +438,7 @@ internal fun buildMapHtml(
                                 longitude < -180 ||
                                 longitude > 180
                             ) {
+
                                 return;
                             }
 
@@ -315,8 +454,6 @@ internal fun buildMapHtml(
                             );
                         }
 
-                        // Restore a previously selected point.
-
                         if (hasSelection) {
 
                             updateMarker(
@@ -328,10 +465,10 @@ internal fun buildMapHtml(
                             );
                         }
 
-                        // Select a location by touching the map.
-
                         map.on(
+
                             "click",
+
                             function (event) {
 
                                 selectLocation(
@@ -340,10 +477,10 @@ internal fun buildMapHtml(
                             }
                         );
 
-                        // Adapt the map to changes in view size.
-
                         window.addEventListener(
+
                             "resize",
+
                             function () {
 
                                 map.invalidateSize();
@@ -351,11 +488,13 @@ internal fun buildMapHtml(
                         );
 
                         setTimeout(
+
                             function () {
 
                                 map.invalidateSize();
 
                             },
+
                             150
                         );
                     }
@@ -368,6 +507,8 @@ internal fun buildMapHtml(
             </script>
 
         </body>
+
         </html>
+
     """.trimIndent()
 }

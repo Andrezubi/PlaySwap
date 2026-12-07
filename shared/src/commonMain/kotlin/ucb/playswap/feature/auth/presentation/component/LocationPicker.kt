@@ -1,25 +1,21 @@
 package ucb.playswap.feature.auth.presentation.component
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import playswap.shared.generated.resources.*
+import ucb.playswap.core.theme.PlaySwapAction
+import ucb.playswap.core.theme.PlaySwapSpacing
 import ucb.playswap.feature.auth.domain.model.GeoLocation
 import kotlin.math.round
-
-private val MapGreen = Color(0xFF00D9A6)
 
 internal enum class MapStatus {
     Loading,
@@ -43,14 +39,19 @@ fun LocationPicker(
     enabled: Boolean = true
 ) {
 
+    val colors = MaterialTheme.colorScheme
+
+    val typography = MaterialTheme.typography
+
     var mapVisible by remember {
         mutableStateOf(false)
     }
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement =
-            Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(
+            PlaySwapSpacing.Medium
+        )
     ) {
 
         if (location == null) {
@@ -59,8 +60,8 @@ fun LocationPicker(
                 text = stringResource(
                     Res.string.register_location_not_selected
                 ),
-                color = Color(0xFFA3A3C2),
-                fontSize = 13.sp
+                style = typography.bodySmall,
+                color = colors.onSurfaceVariant
             )
 
         } else {
@@ -69,32 +70,33 @@ fun LocationPicker(
                 text = stringResource(
                     Res.string.register_location_selected
                 ),
-                color = MapGreen,
-                fontSize = 14.sp
+                style = typography.titleSmall,
+                color = colors.secondary
             )
 
             CoordinateText(location)
         }
 
         OutlinedButton(
-            onClick = {
-                mapVisible = true
-            },
+            onClick = { mapVisible = true },
             enabled = enabled,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("register.location.open"),
+            shape = MaterialTheme.shapes.medium,
             colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = MapGreen
-            ),
-            shape = RoundedCornerShape(12.dp)
+                contentColor = colors.secondary
+            )
         ) {
 
             Text(
                 text = stringResource(
                     if (location == null) {
+
                         Res.string.register_map_open
+
                     } else {
+
                         Res.string.register_map_change
                     }
                 )
@@ -117,7 +119,7 @@ fun LocationPicker(
                     text = stringResource(
                         Res.string.register_location_clear
                     ),
-                    color = MapGreen
+                    color = colors.secondary
                 )
             }
         }
@@ -127,11 +129,9 @@ fun LocationPicker(
 
         LocationMapDialog(
             initialLocation = location,
-
             onDismiss = {
                 mapVisible = false
             },
-
             onConfirm = { selected ->
 
                 onLocationChanged(selected)
@@ -149,6 +149,12 @@ private fun LocationMapDialog(
     onConfirm: (GeoLocation) -> Unit
 ) {
 
+    val colors = MaterialTheme.colorScheme
+
+    val typography = MaterialTheme.typography
+
+    val uriHandler = LocalUriHandler.current
+
     var selectedLocation by remember {
         mutableStateOf(initialLocation)
     }
@@ -161,10 +167,6 @@ private fun LocationMapDialog(
         mutableStateOf(0)
     }
 
-    val uriHandler = LocalUriHandler.current
-
-    // Detect a map that never finishes loading.
-
     LaunchedEffect(mapAttempt, status) {
 
         if (status == MapStatus.Loading) {
@@ -172,6 +174,7 @@ private fun LocationMapDialog(
             delay(30_000)
 
             if (status == MapStatus.Loading) {
+
                 status = MapStatus.Error
             }
         }
@@ -188,33 +191,35 @@ private fun LocationMapDialog(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
                 .fillMaxHeight(0.90f),
-            shape = RoundedCornerShape(20.dp),
-            color = Color(0xFF121218)
+            shape = MaterialTheme.shapes.extraLarge,
+            color = colors.surface,
+            contentColor = colors.onSurface
         ) {
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
+                    .padding(PlaySwapSpacing.Large),
                 verticalArrangement =
-                    Arrangement.spacedBy(12.dp)
+                    Arrangement.spacedBy(
+                        PlaySwapSpacing.Medium
+                    )
             ) {
 
                 Text(
                     text = stringResource(
                         Res.string.register_map_title
                     ),
-                    style =
-                        MaterialTheme.typography.titleLarge,
-                    color = Color.White
+                    style = typography.titleLarge,
+                    color = colors.onSurface
                 )
 
                 Text(
                     text = stringResource(
                         Res.string.register_map_instructions
                     ),
-                    color = Color(0xFFA3A3C2),
-                    fontSize = 13.sp
+                    style = typography.bodySmall,
+                    color = colors.onSurfaceVariant
                 )
 
                 Box(
@@ -231,18 +236,17 @@ private fun LocationMapDialog(
                             PlatformLocationMap(
                                 initialLocation =
                                     selectedLocation,
-
                                 onLocationSelected = {
 
                                     if (it.isValid()) {
+
                                         selectedLocation = it
                                     }
                                 },
-
                                 onStatusChanged = {
+
                                     status = it
                                 },
-
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .testTag(
@@ -252,77 +256,91 @@ private fun LocationMapDialog(
                         }
                     }
 
-                    if (status == MapStatus.Loading) {
+                    when (status) {
 
-                        Surface(
-                            color = Color(0xFF121218),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
+                        MapStatus.Loading -> {
+
+                            Surface(
+                                color = colors.surface,
+                                shape = MaterialTheme.shapes.medium
+                            ) {
+
+                                Column(
+                                    modifier = Modifier.padding(
+                                        PlaySwapSpacing.Large
+                                    ),
+                                    horizontalAlignment =
+                                        Alignment.CenterHorizontally,
+                                    verticalArrangement =
+                                        Arrangement.spacedBy(
+                                            PlaySwapSpacing.Small
+                                        )
+                                ) {
+
+                                    CircularProgressIndicator(
+                                        color = colors.secondary
+                                    )
+
+                                    Text(
+                                        text = stringResource(
+                                            Res.string.register_map_loading
+                                        ),
+                                        style = typography.bodySmall,
+                                        color = colors.onSurface
+                                    )
+                                }
+                            }
+                        }
+
+                        MapStatus.Error -> {
 
                             Column(
-                                modifier = Modifier.padding(16.dp),
                                 horizontalAlignment =
-                                    Alignment.CenterHorizontally
+                                    Alignment.CenterHorizontally,
+                                verticalArrangement =
+                                    Arrangement.spacedBy(
+                                        PlaySwapSpacing.Medium
+                                    )
                             ) {
 
-                                CircularProgressIndicator(
-                                    color = MapGreen
-                                )
-
-                                Spacer(
-                                    modifier = Modifier.height(8.dp)
-                                )
-
                                 Text(
-                                    stringResource(
-                                        Res.string.register_map_loading
-                                    )
+                                    text = stringResource(
+                                        Res.string.register_map_error
+                                    ),
+                                    style = typography.bodyMedium,
+                                    color = colors.error
                                 )
-                            }
-                        }
-                    }
 
-                    if (status == MapStatus.Error) {
+                                OutlinedButton(
+                                    onClick = {
 
-                        Column(
-                            horizontalAlignment =
-                                Alignment.CenterHorizontally,
-                            verticalArrangement =
-                                Arrangement.spacedBy(12.dp)
-                        ) {
+                                        status = MapStatus.Loading
 
-                            Text(
-                                text = stringResource(
-                                    Res.string.register_map_error
-                                ),
-                                color = Color.White
-                            )
+                                        mapAttempt++
+                                    }
+                                ) {
 
-                            OutlinedButton(
-                                onClick = {
-
-                                    status = MapStatus.Loading
-
-                                    mapAttempt++
+                                    Text(
+                                        stringResource(
+                                            Res.string.register_retry
+                                        )
+                                    )
                                 }
-                            ) {
-
-                                Text(
-                                    stringResource(
-                                        Res.string.register_retry
-                                    )
-                                )
                             }
                         }
+
+                        MapStatus.Ready -> Unit
                     }
                 }
 
                 selectedLocation?.let {
+
                     CoordinateText(it)
                 }
 
                 TextButton(
                     onClick = {
+
                         uriHandler.openUri(
                             "https://www.openstreetmap.org/copyright"
                         )
@@ -331,56 +349,41 @@ private fun LocationMapDialog(
 
                     Text(
                         text = "© OpenStreetMap contributors",
-                        fontSize = 11.sp,
-                        color = MapGreen
+                        style = typography.labelSmall,
+                        color = colors.secondary
                     )
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement =
-                        Arrangement.spacedBy(10.dp)
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
 
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f)
-                    ) {
-
-                        Text(
-                            stringResource(
-                                Res.string.register_map_cancel
-                            )
+                    Text(
+                        stringResource(
+                            Res.string.register_map_cancel
                         )
-                    }
-
-                    Button(
-                        onClick = {
-
-                            selectedLocation?.let {
-                                onConfirm(it)
-                            }
-                        },
-                        enabled = selectedLocation != null &&
-                                status == MapStatus.Ready,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag(
-                                "register.location.confirm"
-                            ),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MapGreen,
-                            contentColor = Color.Black
-                        )
-                    ) {
-
-                        Text(
-                            stringResource(
-                                Res.string.register_map_confirm
-                            )
-                        )
-                    }
+                    )
                 }
+
+                PlaySwapAction(
+                    label = stringResource(
+                        Res.string.register_map_confirm
+                    ),
+                    enabled =
+                        selectedLocation != null &&
+                                status == MapStatus.Ready,
+                    modifier = Modifier.testTag(
+                        "register.location.confirm"
+                    ),
+                    onClick = {
+
+                        selectedLocation?.let {
+
+                            onConfirm(it)
+                        }
+                    }
+                )
             }
         }
     }
@@ -391,6 +394,10 @@ private fun CoordinateText(
     location: GeoLocation
 ) {
 
+    val colors = MaterialTheme.colorScheme
+
+    val typography = MaterialTheme.typography
+
     Column(
         modifier = Modifier.testTag(
             "register.location.coordinates"
@@ -400,17 +407,21 @@ private fun CoordinateText(
         Text(
             text = stringResource(
                 Res.string.register_latitude
-            ) + ": " + coordinateText(location.latitude),
-            color = Color(0xFFA3A3C2),
-            fontSize = 12.sp
+            ) + ": " + coordinateText(
+                location.latitude
+            ),
+            style = typography.bodySmall,
+            color = colors.onSurfaceVariant
         )
 
         Text(
             text = stringResource(
                 Res.string.register_longitude
-            ) + ": " + coordinateText(location.longitude),
-            color = Color(0xFFA3A3C2),
-            fontSize = 12.sp
+            ) + ": " + coordinateText(
+                location.longitude
+            ),
+            style = typography.bodySmall,
+            color = colors.onSurfaceVariant
         )
     }
 }

@@ -6,9 +6,12 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
 import ucb.playswap.feature.auth.domain.model.GeoLocation
 
@@ -23,9 +26,6 @@ private class AndroidMapBridge(
         if (message.length > 128) {
             return
         }
-
-        // JavaScript interfaces can execute outside
-        // the Android main thread.
 
         webView.post {
 
@@ -43,126 +43,118 @@ internal actual fun PlatformLocationMap(
     modifier: Modifier
 ) {
 
+    val palette = currentMapPalette()
+
+    val backgroundColor =
+        MaterialTheme.colorScheme.surface.toArgb()
+
     val currentLocationCallback =
         rememberUpdatedState(onLocationSelected)
 
     val currentStatusCallback =
         rememberUpdatedState(onStatusChanged)
 
-    AndroidView(
+    key(palette) {
 
-        modifier = modifier,
+        AndroidView(
+            modifier = modifier,
 
-        factory = { context ->
+            factory = { context ->
 
-            WebView(context).apply {
+                WebView(context).apply {
 
-                setBackgroundColor(
-                    android.graphics.Color.rgb(
-                        18,
-                        18,
-                        24
-                    )
-                )
+                    setBackgroundColor(backgroundColor)
 
-                settings.apply {
+                    settings.apply {
 
-                    javaScriptEnabled = true
+                        javaScriptEnabled = true
 
-                    domStorageEnabled = true
+                        domStorageEnabled = true
 
-                    allowFileAccess = false
+                        allowFileAccess = false
 
-                    allowContentAccess = false
+                        allowContentAccess = false
 
-                    mixedContentMode =
-                        WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                        mixedContentMode =
+                            WebSettings.MIXED_CONTENT_NEVER_ALLOW
 
-                    javaScriptCanOpenWindowsAutomatically =
-                        false
+                        javaScriptCanOpenWindowsAutomatically =
+                            false
 
-                    setSupportMultipleWindows(false)
+                        setSupportMultipleWindows(false)
 
-                    builtInZoomControls = false
+                        builtInZoomControls = false
 
-                    displayZoomControls = false
+                        displayZoomControls = false
 
-                    cacheMode =
-                        WebSettings.LOAD_DEFAULT
+                        cacheMode =
+                            WebSettings.LOAD_DEFAULT
 
-                    userAgentString =
-                        userAgentString +
-                                " PlaySwap/1.0 (Android; ucb.playswap)"
-                }
-
-                webViewClient =
-                    object : WebViewClient() {
-
-                        override fun shouldOverrideUrlLoading(
-                            view: WebView?,
-                            request: WebResourceRequest?
-                        ): Boolean {
-
-                            // Do not allow navigation away
-                            // from the locally generated map.
-
-                            return true
-                        }
+                        userAgentString =
+                            userAgentString +
+                                    " PlaySwap/1.0 (Android; ucb.playswap)"
                     }
 
-                addJavascriptInterface(
+                    webViewClient =
+                        object : WebViewClient() {
 
-                    AndroidMapBridge(
-                        webView = this,
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): Boolean {
 
-                        onMessage = { message ->
-
-                            handleMapMessage(
-
-                                message = message,
-
-                                onLocationSelected = {
-
-                                    currentLocationCallback
-                                        .value(it)
-                                },
-
-                                onStatusChanged = {
-
-                                    currentStatusCallback
-                                        .value(it)
-                                }
-                            )
+                                return true
+                            }
                         }
-                    ),
 
+                    addJavascriptInterface(
+
+                        AndroidMapBridge(
+                            webView = this,
+                            onMessage = { message ->
+
+                                handleMapMessage(
+                                    message = message,
+                                    onLocationSelected = {
+
+                                        currentLocationCallback
+                                            .value(it)
+                                    },
+                                    onStatusChanged = {
+
+                                        currentStatusCallback
+                                            .value(it)
+                                    }
+                                )
+                            }
+                        ),
+
+                        MAP_BRIDGE_NAME
+                    )
+
+                    loadDataWithBaseURL(
+                        null,
+                        buildMapHtml(
+                            initialLocation = initialLocation,
+                            palette = palette
+                        ),
+                        "text/html",
+                        "UTF-8",
+                        null
+                    )
+                }
+            },
+
+            onRelease = { webView ->
+
+                webView.stopLoading()
+
+                webView.removeJavascriptInterface(
                     MAP_BRIDGE_NAME
                 )
 
-                loadDataWithBaseURL(
-
-                    null,
-
-                    buildMapHtml(initialLocation),
-
-                    "text/html",
-
-                    "UTF-8",
-
-                    null
-                )
+                webView.destroy()
             }
-        },
-
-        onRelease = { webView ->
-
-            webView.stopLoading()
-
-            webView.removeJavascriptInterface(
-                MAP_BRIDGE_NAME
-            )
-
-            webView.destroy()
-        }
-    )
+        )
+    }
 }

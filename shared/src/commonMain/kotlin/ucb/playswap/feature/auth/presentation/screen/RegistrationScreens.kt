@@ -6,48 +6,26 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import playswap.shared.generated.resources.*
-import ucb.playswap.core.theme.CheckIcon
-import ucb.playswap.core.theme.PersonIcon
-import ucb.playswap.core.theme.PinIcon
-import ucb.playswap.core.theme.FailureText
+import ucb.playswap.core.theme.*
 import ucb.playswap.feature.auth.domain.model.GeoLocation
 import ucb.playswap.feature.auth.domain.model.RegisterData
 import ucb.playswap.feature.auth.presentation.component.LocationPicker
 import ucb.playswap.feature.auth.presentation.viewmodel.AuthEvent
 import ucb.playswap.feature.auth.presentation.viewmodel.AuthViewModel
-
-private val RegistrationBackground = Color(0xFF0B0B0F)
-private val RegistrationSurface = Color(0xFF121218)
-private val RegistrationBorder = Color(0xFF282834)
-private val RegistrationSecondaryText = Color(0xFFA3A3C2)
-private val RegistrationGreen = Color(0xFF00D9A6)
-private val RegistrationPurple = Color(0xFF8B5CF6)
-
-// =========================================
-// CONSOLE SELECTION
-// =========================================
 
 @Composable
 fun RegistrationConsoleSelectionScreen(
@@ -57,6 +35,10 @@ fun RegistrationConsoleSelectionScreen(
 
     val state by viewModel.state
         .collectAsStateWithLifecycle()
+
+    val colors = MaterialTheme.colorScheme
+
+    val typography = MaterialTheme.typography
 
     LaunchedEffect(viewModel) {
 
@@ -70,7 +52,7 @@ fun RegistrationConsoleSelectionScreen(
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = RegistrationBackground
+        color = colors.background
     ) {
 
         Column(
@@ -78,46 +60,43 @@ fun RegistrationConsoleSelectionScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(24.dp)
+                .padding(ScreenPadding)
                 .verticalScroll(
                     rememberScrollState()
-                )
+                ),
+            verticalArrangement = Arrangement.spacedBy(
+                PlaySwapSpacing.Large
+            )
         ) {
 
             Spacer(
-                modifier = Modifier.height(12.dp)
+                modifier = Modifier.height(
+                    PlaySwapSpacing.Medium
+                )
             )
 
-            RegistrationProgress(0.4f)
+            PlaySwapProgress(0.4f)
 
             Spacer(
-                modifier = Modifier.height(32.dp)
+                modifier = Modifier.height(
+                    PlaySwapSpacing.Large
+                )
             )
 
             Text(
                 text = stringResource(
                     Res.string.register_consoles_title
                 ),
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-
-            Spacer(
-                modifier = Modifier.height(8.dp)
+                style = ExchangeHeading,
+                color = colors.onBackground
             )
 
             Text(
                 text = stringResource(
                     Res.string.register_consoles_description
                 ),
-                fontSize = 14.sp,
-                color = RegistrationSecondaryText,
-                lineHeight = 20.sp
-            )
-
-            Spacer(
-                modifier = Modifier.height(28.dp)
+                style = typography.bodyMedium,
+                color = colors.onSurfaceVariant
             )
 
             when {
@@ -128,12 +107,11 @@ fun RegistrationConsoleSelectionScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(140.dp),
-                        contentAlignment =
-                            Alignment.Center
+                        contentAlignment = Alignment.Center
                     ) {
 
                         CircularProgressIndicator(
-                            color = RegistrationGreen
+                            color = colors.secondary
                         )
                     }
                 }
@@ -145,10 +123,6 @@ fun RegistrationConsoleSelectionScreen(
                         FailureText(it)
                     }
 
-                    Spacer(
-                        modifier = Modifier.height(12.dp)
-                    )
-
                     OutlinedButton(
                         onClick = {
 
@@ -156,8 +130,7 @@ fun RegistrationConsoleSelectionScreen(
                                 AuthEvent.LoadConsoles
                             )
                         },
-                        modifier =
-                            Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth()
                     ) {
 
                         Text(
@@ -174,161 +147,132 @@ fun RegistrationConsoleSelectionScreen(
                         text = stringResource(
                             Res.string.register_no_consoles
                         ),
-                        color =
-                            RegistrationSecondaryText
+                        style = typography.bodyMedium,
+                        color = colors.onSurfaceVariant
                     )
                 }
 
                 else -> {
 
-                    Column(
-                        verticalArrangement =
-                            Arrangement.spacedBy(14.dp)
-                    ) {
+                    state.consoles.forEach { console ->
 
-                        state.consoles.forEach { console ->
+                        val selected =
+                            console.id in state.selectedConsoleIds
 
-                            val selected =
-                                console.id in
-                                        state.selectedConsoleIds
+                        val primary =
+                            state.selectedConsoleIds
+                                .firstOrNull() == console.id
 
-                            val primary =
-                                state.selectedConsoleIds
-                                    .firstOrNull() ==
-                                        console.id
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag(
+                                    "register.console.${console.id}"
+                                )
+                                .clickable {
 
-                            Card(
+                                    viewModel.emitEvent(
+                                        AuthEvent.ToggleConsole(
+                                            console.id
+                                        )
+                                    )
+                                },
+                            shape = MaterialTheme.shapes.large,
+                            colors = CardDefaults.cardColors(
+                                containerColor = colors.surface
+                            ),
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color =
+                                    if (selected) {
+                                        colors.secondary
+                                    } else {
+                                        colors.outlineVariant
+                                    }
+                            )
+                        ) {
+
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag(
-                                        "register.console.${console.id}"
-                                    )
-                                    .clickable {
-
-                                        viewModel.emitEvent(
-                                            AuthEvent.ToggleConsole(
-                                                console.id
-                                            )
-                                        )
-                                    },
-                                shape =
-                                    RoundedCornerShape(16.dp),
-                                colors =
-                                    CardDefaults.cardColors(
-                                        containerColor =
-                                            RegistrationSurface
+                                    .padding(
+                                        PlaySwapSpacing.Large
                                     ),
-                                border = BorderStroke(
-                                    width = 1.dp,
-                                    color =
-                                        if (selected) {
-                                            RegistrationGreen
-                                        } else {
-                                            RegistrationBorder
-                                        }
-                                )
+                                verticalAlignment =
+                                    Alignment.CenterVertically,
+                                horizontalArrangement =
+                                    Arrangement.spacedBy(
+                                        PlaySwapSpacing.Medium
+                                    )
                             ) {
 
-                                Row(
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    horizontalArrangement =
-                                        Arrangement.SpaceBetween,
-                                    verticalAlignment =
-                                        Alignment.CenterVertically
-                                ) {
-
-                                    Row(
-                                        modifier =
-                                            Modifier.weight(1f),
-                                        verticalAlignment =
-                                            Alignment.CenterVertically
-                                    ) {
-
-                                        Box(
-                                            modifier = Modifier
-                                                .size(32.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (selected) {
-
-                                                        RegistrationGreen.copy(
-                                                            alpha = 0.2f
-                                                        )
-
-                                                    } else {
-
-                                                        RegistrationBorder
-                                                    }
-                                                ),
-                                            contentAlignment =
-                                                Alignment.Center
-                                        ) {
-
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(
                                             if (selected) {
 
-                                                CheckIcon(
-                                                    modifier =
-                                                        Modifier.size(16.dp),
-                                                    color =
-                                                        RegistrationGreen
-                                                )
+                                                colors.secondaryContainer
 
                                             } else {
 
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(10.dp)
-                                                        .clip(CircleShape)
-                                                        .background(
-                                                            RegistrationSecondaryText
-                                                                .copy(
-                                                                    alpha = 0.4f
-                                                                )
-                                                        )
-                                                )
+                                                colors.surfaceVariant
                                             }
-                                        }
-
-                                        Spacer(
-                                            modifier =
-                                                Modifier.width(14.dp)
-                                        )
-
-                                        Column {
-
-                                            Text(
-                                                text = console.name,
-                                                fontSize = 16.sp,
-                                                fontWeight =
-                                                    FontWeight.Bold,
-                                                color = Color.White
-                                            )
-
-                                            if (primary) {
-
-                                                Text(
-                                                    text = stringResource(
-                                                        Res.string.register_primary_console
-                                                    ),
-                                                    fontSize = 12.sp,
-                                                    color =
-                                                        RegistrationGreen
-                                                )
-                                            }
-                                        }
-                                    }
+                                        ),
+                                    contentAlignment =
+                                        Alignment.Center
+                                ) {
 
                                     if (selected) {
 
                                         CheckIcon(
-                                            modifier =
-                                                Modifier.size(18.dp),
+                                            modifier = Modifier.size(16.dp),
                                             color =
-                                                RegistrationGreen
+                                                colors.onSecondaryContainer
+                                        )
+
+                                    } else {
+
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    colors.onSurfaceVariant
+                                                )
                                         )
                                     }
+                                }
+
+                                Column(
+                                    modifier = Modifier.weight(1f)
+                                ) {
+
+                                    Text(
+                                        text = console.name,
+                                        style = typography.titleMedium,
+                                        color = colors.onSurface
+                                    )
+
+                                    if (primary) {
+
+                                        Text(
+                                            text = stringResource(
+                                                Res.string.register_primary_console
+                                            ),
+                                            style = typography.labelSmall,
+                                            color = colors.secondary
+                                        )
+                                    }
+                                }
+
+                                if (selected) {
+
+                                    CheckIcon(
+                                        modifier = Modifier.size(18.dp),
+                                        color = colors.secondary
+                                    )
                                 }
                             }
                         }
@@ -337,18 +281,22 @@ fun RegistrationConsoleSelectionScreen(
             }
 
             Spacer(
-                modifier = Modifier.height(32.dp)
+                modifier = Modifier.height(
+                    PlaySwapSpacing.Large
+                )
             )
 
-            RegistrationButton(
-                text = stringResource(
+            PlaySwapAction(
+                label = stringResource(
                     Res.string.register_continue
                 ),
-                enabled = state.consolesLoaded &&
-                        !state.isLoadingConsoles &&
-                        state.consoleError == null,
-                loading = false,
-                testTag = "register.consoles.continue",
+                enabled =
+                    state.consolesLoaded &&
+                            !state.isLoadingConsoles &&
+                            state.consoleError == null,
+                modifier = Modifier.testTag(
+                    "register.consoles.continue"
+                ),
                 onClick = {
 
                     onContinue(
@@ -356,17 +304,9 @@ fun RegistrationConsoleSelectionScreen(
                     )
                 }
             )
-
-            Spacer(
-                modifier = Modifier.height(16.dp)
-            )
         }
     }
 }
-
-// =========================================
-// PROFILE CREATION
-// =========================================
 
 @Composable
 fun RegistrationProfileScreen(
@@ -377,6 +317,10 @@ fun RegistrationProfileScreen(
 
     val state by viewModel.state
         .collectAsStateWithLifecycle()
+
+    val colors = MaterialTheme.colorScheme
+
+    val typography = MaterialTheme.typography
 
     var username by rememberSaveable {
         mutableStateOf("")
@@ -394,8 +338,6 @@ fun RegistrationProfileScreen(
         mutableStateOf("")
     }
 
-    // Never persist passwords.
-
     var password by remember {
         mutableStateOf("")
     }
@@ -407,10 +349,6 @@ fun RegistrationProfileScreen(
     var biography by rememberSaveable {
         mutableStateOf("")
     }
-
-    // =====================================
-    // MAP COORDINATES
-    // =====================================
 
     var latitude by rememberSaveable {
         mutableStateOf<Double?>(null)
@@ -425,10 +363,7 @@ fun RegistrationProfileScreen(
 
             longitude?.let { lon ->
 
-                GeoLocation(
-                    latitude = lat,
-                    longitude = lon
-                )
+                GeoLocation(lat, lon)
             }
         }
 
@@ -440,11 +375,10 @@ fun RegistrationProfileScreen(
         !state.isLoading &&
                 !state.registrationCompleted
 
-    // Registration success.
+    val currentOnProfileCreated =
+        rememberUpdatedState(onProfileCreated)
 
-    LaunchedEffect(
-        state.registrationCompleted
-    ) {
+    LaunchedEffect(state.registrationCompleted) {
 
         if (state.registrationCompleted) {
 
@@ -452,13 +386,13 @@ fun RegistrationProfileScreen(
 
             confirmPassword = ""
 
-            onProfileCreated()
+            currentOnProfileCreated.value()
         }
     }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = RegistrationBackground
+        color = colors.background
     ) {
 
         Column(
@@ -467,79 +401,75 @@ fun RegistrationProfileScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(24.dp)
+                .padding(ScreenPadding)
                 .verticalScroll(
                     rememberScrollState()
                 )
         ) {
 
             Spacer(
-                modifier = Modifier.height(12.dp)
+                modifier = Modifier.height(
+                    PlaySwapSpacing.Medium
+                )
             )
 
-            RegistrationProgress(0.7f)
+            PlaySwapProgress(0.7f)
 
             Spacer(
-                modifier = Modifier.height(28.dp)
+                modifier = Modifier.height(
+                    PlaySwapSpacing.Section
+                )
             )
 
             Text(
                 text = stringResource(
                     Res.string.register_profile_title
                 ),
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
+                style = ExchangeHeading,
+                color = colors.onBackground
             )
 
             Spacer(
-                modifier = Modifier.height(8.dp)
+                modifier = Modifier.height(
+                    PlaySwapSpacing.Small
+                )
             )
 
             Text(
                 text = stringResource(
                     Res.string.register_profile_description
                 ),
-                fontSize = 14.sp,
-                color = RegistrationSecondaryText,
-                lineHeight = 20.sp
+                style = typography.bodyMedium,
+                color = colors.onSurfaceVariant
             )
 
             Spacer(
-                modifier = Modifier.height(24.dp)
+                modifier = Modifier.height(
+                    PlaySwapSpacing.ExtraLarge
+                )
             )
 
-            // =====================================
-            // PROFILE PICTURE
-            // =====================================
-
             Row(
-                verticalAlignment =
-                    Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement =
+                    Arrangement.spacedBy(
+                        PlaySwapSpacing.Large
+                    )
             ) {
 
                 Box(
                     modifier = Modifier
                         .size(64.dp)
                         .clip(CircleShape)
-                        .background(
-                            Color(0xFF181818)
-                        ),
-                    contentAlignment =
-                        Alignment.Center
+                        .background(colors.surfaceVariant),
+                    contentAlignment = Alignment.Center
                 ) {
 
                     PersonIcon(
-                        modifier =
-                            Modifier.size(32.dp),
-                        color =
-                            RegistrationGreen
+                        modifier = Modifier.size(32.dp),
+                        color = colors.secondary
                     )
                 }
-
-                Spacer(
-                    modifier = Modifier.width(16.dp)
-                )
 
                 Column {
 
@@ -547,31 +477,27 @@ fun RegistrationProfileScreen(
                         text = stringResource(
                             Res.string.register_profile_picture
                         ),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        style = typography.titleMedium,
+                        color = colors.onSurface
                     )
 
                     Text(
                         text = stringResource(
                             Res.string.register_picture_later
                         ),
-                        fontSize = 13.sp,
-                        color =
-                            RegistrationSecondaryText
+                        style = typography.bodySmall,
+                        color = colors.onSurfaceVariant
                     )
                 }
             }
 
             Spacer(
-                modifier = Modifier.height(24.dp)
+                modifier = Modifier.height(
+                    PlaySwapSpacing.ExtraLarge
+                )
             )
 
-            // =====================================
-            // USERNAME
-            // =====================================
-
-            RegistrationField(
+            PlaySwapFormField(
                 label = stringResource(
                     Res.string.register_username
                 ),
@@ -588,45 +514,27 @@ fun RegistrationProfileScreen(
                 testTag = "register.username"
             )
 
-            // =====================================
-            // NAME
-            // =====================================
-
-            RegistrationField(
+            PlaySwapFormField(
                 label = stringResource(
                     Res.string.register_name
                 ),
                 value = name,
-                onValueChange = {
-
-                    name = it
-                },
+                onValueChange = { name = it },
                 enabled = formEnabled,
                 testTag = "register.name"
             )
 
-            // =====================================
-            // LASTNAME
-            // =====================================
-
-            RegistrationField(
+            PlaySwapFormField(
                 label = stringResource(
                     Res.string.register_lastname
                 ),
                 value = lastname,
-                onValueChange = {
-
-                    lastname = it
-                },
+                onValueChange = { lastname = it },
                 enabled = formEnabled,
                 testTag = "register.lastname"
             )
 
-            // =====================================
-            // EMAIL
-            // =====================================
-
-            RegistrationField(
+            PlaySwapFormField(
                 label = stringResource(
                     Res.string.email
                 ),
@@ -644,11 +552,7 @@ fun RegistrationProfileScreen(
                 testTag = "register.email"
             )
 
-            // =====================================
-            // PASSWORD
-            // =====================================
-
-            RegistrationField(
+            PlaySwapFormField(
                 label = stringResource(
                     Res.string.password
                 ),
@@ -665,7 +569,7 @@ fun RegistrationProfileScreen(
                 testTag = "register.password"
             )
 
-            RegistrationField(
+            PlaySwapFormField(
                 label = stringResource(
                     Res.string.register_confirm_password
                 ),
@@ -689,66 +593,61 @@ fun RegistrationProfileScreen(
                     text = stringResource(
                         Res.string.register_password_mismatch
                     ),
-                    color =
-                        MaterialTheme.colorScheme.error,
-                    fontSize = 12.sp
+                    style = typography.bodySmall,
+                    color = colors.error
                 )
 
                 Spacer(
-                    modifier = Modifier.height(12.dp)
+                    modifier = Modifier.height(
+                        PlaySwapSpacing.Medium
+                    )
                 )
             }
 
-            // =====================================
-            // INTERACTIVE LOCATION MAP
-            // =====================================
-
             Row(
-                verticalAlignment =
-                    Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement =
+                    Arrangement.spacedBy(
+                        PlaySwapSpacing.Small
+                    )
             ) {
 
                 PinIcon(
                     modifier = Modifier.size(20.dp),
-                    color = RegistrationGreen
-                )
-
-                Spacer(
-                    modifier = Modifier.width(8.dp)
+                    color = colors.secondary
                 )
 
                 Text(
                     text = stringResource(
                         Res.string.register_location
                     ),
-                    fontSize = 14.sp,
-                    color =
-                        RegistrationSecondaryText,
-                    fontWeight = FontWeight.Bold
+                    style = typography.titleSmall,
+                    color = colors.onSurfaceVariant
                 )
             }
 
             Spacer(
-                modifier = Modifier.height(8.dp)
+                modifier = Modifier.height(
+                    PlaySwapSpacing.Small
+                )
             )
 
             Text(
                 text = stringResource(
                     Res.string.register_location_description
                 ),
-                fontSize = 12.sp,
-                color =
-                    RegistrationSecondaryText
+                style = typography.bodySmall,
+                color = colors.onSurfaceVariant
             )
 
             Spacer(
-                modifier = Modifier.height(12.dp)
+                modifier = Modifier.height(
+                    PlaySwapSpacing.Medium
+                )
             )
 
             LocationPicker(
-
                 location = selectedLocation,
-
                 onLocationChanged = { location ->
 
                     latitude = location?.latitude
@@ -759,23 +658,19 @@ fun RegistrationProfileScreen(
                         AuthEvent.ClearError
                     )
                 },
-
                 enabled = formEnabled,
-
                 modifier = Modifier.testTag(
                     "register.location"
                 )
             )
 
             Spacer(
-                modifier = Modifier.height(24.dp)
+                modifier = Modifier.height(
+                    PlaySwapSpacing.ExtraLarge
+                )
             )
 
-            // =====================================
-            // BIOGRAPHY
-            // =====================================
-
-            RegistrationField(
+            PlaySwapFormField(
                 label = stringResource(
                     Res.string.register_biography
                 ),
@@ -795,20 +690,19 @@ fun RegistrationProfileScreen(
 
             Text(
                 text = "${biography.length}/500",
-                color = RegistrationSecondaryText,
-                fontSize = 12.sp,
-                modifier =
-                    Modifier.align(Alignment.End)
+                style = typography.labelSmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.align(
+                    Alignment.End
+                )
             )
-
-            // =====================================
-            // ERROR HANDLING
-            // =====================================
 
             state.error?.let { failure ->
 
                 Spacer(
-                    modifier = Modifier.height(12.dp)
+                    modifier = Modifier.height(
+                        PlaySwapSpacing.Medium
+                    )
                 )
 
                 Box(
@@ -822,20 +716,20 @@ fun RegistrationProfileScreen(
             }
 
             Spacer(
-                modifier = Modifier.height(32.dp)
+                modifier = Modifier.height(
+                    PlaySwapSpacing.Section
+                )
             )
 
-            // =====================================
-            // REGISTER BUTTON
-            // =====================================
-
-            RegistrationButton(
-                text = stringResource(
+            PlaySwapLoadingAction(
+                label = stringResource(
                     Res.string.register_create_profile
                 ),
                 enabled = formEnabled,
                 loading = state.isLoading,
-                testTag = "register.submit",
+                modifier = Modifier.testTag(
+                    "register.submit"
+                ),
                 onClick = submit@{
 
                     passwordMismatch =
@@ -846,199 +740,29 @@ fun RegistrationProfileScreen(
                         return@submit
                     }
 
-                    val data = RegisterData(
-
-                        username = username,
-
-                        name = name,
-
-                        lastname = lastname,
-
-                        email = email,
-
-                        password = password,
-
-                        biography = biography,
-
-                        location = selectedLocation,
-
-                        consoleIds = consoleIds
-                    )
-
                     viewModel.emitEvent(
 
-                        AuthEvent.OnRegister(data)
+                        AuthEvent.OnRegister(
+
+                            RegisterData(
+                                username = username,
+                                name = name,
+                                lastname = lastname,
+                                email = email,
+                                password = password,
+                                biography = biography,
+                                location = selectedLocation,
+                                consoleIds = consoleIds
+                            )
+                        )
                     )
                 }
             )
 
             Spacer(
-                modifier = Modifier.height(16.dp)
-            )
-        }
-    }
-}
-
-// =========================================
-// REGISTRATION PROGRESS
-// =========================================
-
-@Composable
-private fun RegistrationProgress(
-    progress: Float
-) {
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(4.dp)
-            .clip(RoundedCornerShape(2.dp))
-            .background(RegistrationBorder)
-    ) {
-
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(progress)
-                .background(RegistrationGreen)
-        )
-    }
-}
-
-// =========================================
-// REGISTRATION TEXT FIELD
-// =========================================
-
-@Composable
-private fun RegistrationField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    testTag: String,
-    enabled: Boolean = true,
-    isPassword: Boolean = false,
-    keyboardType: KeyboardType = KeyboardType.Text,
-    singleLine: Boolean = true,
-    minLines: Int = 1,
-    isError: Boolean = false
-) {
-
-    Text(
-        text = label,
-        fontSize = 13.sp,
-        color = RegistrationSecondaryText
-    )
-
-    Spacer(
-        modifier = Modifier.height(6.dp)
-    )
-
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(testTag),
-        enabled = enabled,
-        singleLine = singleLine,
-        minLines = minLines,
-        isError = isError,
-        shape = RoundedCornerShape(12.dp),
-        visualTransformation =
-            if (isPassword) {
-
-                PasswordVisualTransformation()
-
-            } else {
-
-                VisualTransformation.None
-            },
-        keyboardOptions = KeyboardOptions(
-            keyboardType = keyboardType
-        ),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Color.White,
-            unfocusedTextColor = Color.White,
-            focusedBorderColor = RegistrationGreen,
-            unfocusedBorderColor = RegistrationBorder,
-            focusedContainerColor = RegistrationSurface,
-            unfocusedContainerColor = RegistrationSurface,
-            cursorColor = RegistrationGreen
-        )
-    )
-
-    Spacer(
-        modifier = Modifier.height(16.dp)
-    )
-}
-
-// =========================================
-// REGISTRATION BUTTON
-// =========================================
-
-@Composable
-private fun RegistrationButton(
-    text: String,
-    enabled: Boolean,
-    loading: Boolean,
-    testTag: String,
-    onClick: () -> Unit
-) {
-
-    val gradient = Brush.horizontalGradient(
-        colors = listOf(
-            RegistrationGreen,
-            RegistrationPurple
-        )
-    )
-
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(54.dp)
-            .testTag(testTag)
-            .clip(RoundedCornerShape(28.dp))
-            .background(
-                if (enabled || loading) {
-
-                    gradient
-
-                } else {
-
-                    Brush.horizontalGradient(
-                        listOf(
-                            RegistrationBorder,
-                            RegistrationBorder
-                        )
-                    )
-                }
-            ),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent,
-            disabledContainerColor =
-                Color.Transparent,
-            disabledContentColor =
-                RegistrationSecondaryText
-        )
-    ) {
-
-        if (loading) {
-
-            CircularProgressIndicator(
-                modifier = Modifier.size(24.dp),
-                color = Color.White,
-                strokeWidth = 2.dp
-            )
-
-        } else {
-
-            Text(
-                text = text,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
+                modifier = Modifier.height(
+                    PlaySwapSpacing.Large
+                )
             )
         }
     }
