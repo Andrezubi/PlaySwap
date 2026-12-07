@@ -160,7 +160,7 @@ tests pass.
 
 - [x] Backend `POST /exchanges` (proposal): proposer from claims; receiver ≠ proposer; ≥1 copy per side; each
       copy `Available` and owned by the side offering it; no duplicate copies; `DueDate >= StartDate`; max
-      duration validated; creates the exchange-linked conversation; creates `ExchangeProposed` notification.
+      duration validated; finds or creates the conversation for the two participants; creates `ExchangeProposed` notification.
 - [ ] Backend `GET /exchanges?tab=pending|active|history` (paginated, participant-only), `GET /exchanges/{id}`.
 - [x] Backend `POST /exchanges/{id}/accept|reject|confirm-return` con permisos por participante.
 - [x] La aceptación bloquea y reserva todas las copias. La segunda confirmación libera todas y registra CompletedAt en la misma transacción.
@@ -190,7 +190,7 @@ MySQL 9; non-participants get 404.
 
 **Acceptance:** two users can chat, history paginates, non-members get 404; tests pass.
 
-**Validación Android de esta implementación:** pendiente de ejecutar `ChatUiTest` en un teléfono o AVD con aceleración. Ver registro al final; no cerrar la aceptación visual con pruebas no ejecutadas.
+**Validación Android.** El registro al final recoge las pruebas Compose del chat y el recorrido de Mateo y Sofía en dos emuladores.
 
 ## 8. Reviews
 
@@ -431,3 +431,32 @@ Base local y remota `82dc79f` en `adrian/chats`, OriginalUI `d90ce58`. Parche FC
 - **Remote Config.** Con ambos APK instalados, `adb -s emulator-5554 shell am instrument -w -e class ucb.playswap.PublishedConfigTest -e publishedConfig true ucb.playswap.test/androidx.test.runner.AndroidJUnitRunner` pasó 1/1 contra la plantilla publicada. Esta prueba usa el SDK cliente y acredita únicamente Remote Config.
 - **Entrega local.** `git diff --check` limpio. El esquema y el seed no tienen cambios en el diff. Las sesiones de integración usaron una instancia desechable, independiente de la base del PR.
 - Al cierre se repitió la integración portátil (1/1), y `git ls-remote origin refs/heads/adrian/chats` seguía en `82dc79f`. Se cerraron la API y el AVD temporales de la prueba y se retiró el archivo de claves efímeras.
+
+## Navegación principal y conversación por pareja
+
+Base `3766c73` de `adrian/chats`, árbol limpio al iniciar. Revisados AGENTS, decisiones, tareas, catálogo Gradle, navegación, pantallas, DI, API, esquema y export oficial de Figma. Conversation.ExchangeId admite un intercambio por fila histórica. Exchange ya guarda los dos usuarios de cada propuesta. Se usa esa relación para el chat por pareja sin migración. Solo aparece el emulador en ADB.
+
+- **Navegación.** El deslizamiento de izquierda a derecha recorre Inicio → Buscar → Mis juegos → Intercambios → Chats. La prueba instrumentada recorrió la secuencia y su inversa, intentó ir más allá de ambos extremos y comprobó el indicador tras gestos y toques. Buscar retuvo el texto y Mis juegos conservó el desplazamiento de la cuadrícula. También se probaron el campo editable, la tira horizontal de filtros, el scroll vertical y Atrás. Perfil sigue accesible por toque. La transición horizontal dura 180 ms.
+- **Una conversación para dos participantes.** Mateo escribió «Primer intercambio» antes del rechazo de Sofía. Tras la segunda propuesta había una sola fila, el mensaje anterior seguía presente y desde la cabecera se abrían los intercambios pendientes y rechazados. Después del mensaje de Sofía, Mateo vio su nombre en la vista previa y Sofía vio «Tú:». La integración MySQL también probó el acceso concurrente al chat directo, mensajes repartidos entre IDs históricos, paginación, lectura y referencias de notificaciones antiguas.
+- **Intercambio y bandeja.** Sofía aceptó la segunda propuesta mientras Mateo tenía abierto otro formulario para la misma copia. Mateo vio el conflicto en el formulario. La bandeja recibió el aviso y la campana perdió el punto al leer el último. La primera devolución y su reintento mantuvieron el intercambio activo; la segunda lo completó. Ambas sesiones reabrieron la app y comprobaron el historial y la disponibilidad final de las copias.
+- **Comparación visual.** Revisados OriginalUI y el frame 10 del export oficial de Figma frente a las capturas del APK. La comparación muestra la barra, el mismo último mensaje desde ambas cuentas y dos estados históricos distintos para la pareja. [Frame de Figma y capturas de Sofía y Mateo](docs/evidence/chat-por-pareja.jpg).
+- **FCM.** En esta sesión ADB solo mostró emuladores. La API local carecía de credenciales autorizadas y de la configuración de envío. El estado de la base Firestore remota no se pudo verificar. Siguen pendientes la recepción automática en la barra del Samsung en segundo plano y, por separado, la comprobación audible. El README detalla la configuración de `playswap-86ae5` y el orden de las comprobaciones antes de abrir la campana.
+
+### Comandos y resultados de la revisión
+
+| Verificación | Comando en PowerShell desde la raíz | Resultado |
+| --- | --- | --- |
+| Backend .NET 10 | `dotnet build backend/PlaySwap.slnx --verbosity quiet` | 0 errores, 0 advertencias |
+| Backend sin MySQL | `dotnet test backend/PlaySwap.slnx --no-build --filter 'Category!=MySQL9' --verbosity quiet` | 56/56 |
+| Integración transaccional real | `.\backend\Start-PortableDemo.ps1 -MySqlBin "$env:TEMP/playswap-mysql-9.5.0-bin/mysql-9.5.0-winx64/bin" -IntegrationTest` | 1/1 en MySQL 9.5.0 temporal. Se inspeccionaron 13 tablas y las dos fechas DATETIME nullable |
+| Compilación, host y Compose UI | `$env:JAVA_HOME='C:/Program Files/Android/Android Studio/jbr'; $env:GRADLE_USER_HOME="$env:USERPROFILE/.gradle"; .\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest :androidApp:connectedDebugAndroidTest --console=plain` | BUILD SUCCESSFUL. APK debug, 26/26 de host y 8/8 UI en cada AVD. Las dos pruebas que requieren parámetros quedaron omitidas en cada corrida ordinaria |
+| Demo instrumentada con API y MySQL | `.\backend\Start-PortableDemo.ps1 -MySqlBin "$env:TEMP/playswap-mysql-9.5.0-bin/mysql-9.5.0-winx64/bin"` y en otra consola `.\androidApp\Test-BilateralDemo.ps1 -MateoDevice emulator-5554 -SofiaDevice emulator-5556` | Recorrido bilateral con cuentas de prueba. Se reinicia el proceso de la app entre fases |
+| Canal Android | `adb -s <serial> shell dumpsys notification` | En ambos AVD, `playswap_events` con importancia 3 y `content://settings/system/notification_sound`. Pendiente la prueba audible en Samsung |
+
+La suite de UI detectó que un refresco podía borrar el error de envío antes de reintentarlo. El error se conserva ahora junto al borrador, con una prueba host que avanza el reloj hasta el siguiente refresco y una prueba Compose que comprueba que el botón de envío vuelve a habilitarse.
+
+La repetición completa con el APK y la API finales pasó desde una base recién inicializada, incluido el reintento de Mateo y la reapertura de ambas cuentas. Se cerraron la API y el AVD temporales y se retiró el archivo de claves de prueba. `git diff --check` pasó. `git ls-remote origin refs/heads/adrian/chats` confirmó la misma base `3766c73` al cierre. El diff queda local para revisión.
+
+### Corrección del sentido del gesto
+
+La decisión anterior se invirtió. Hacia la izquierda se avanza y la nueva pestaña entra desde la derecha. Hacia la derecha se retrocede con la transición inversa. Pasó `.\gradlew.bat :androidApp:assembleDebug :shared:testAndroidHostTest :androidApp:assembleDebugAndroidTest --console=plain`. La fase instrumentada `swipeTabs` pasó en `emulator-5554` con la API local y confirmó Inicio → Buscar hacia la izquierda, Buscar → Inicio hacia la derecha, ambos límites, el orden, la selección por toque y el estado conservado.

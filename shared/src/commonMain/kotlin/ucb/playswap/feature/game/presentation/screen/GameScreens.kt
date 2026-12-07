@@ -1,5 +1,6 @@
 package ucb.playswap.feature.game.presentation.screen
 
+import ucb.playswap.navigation.mainTabSwipe
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -42,7 +43,6 @@ import ucb.playswap.feature.game.presentation.state.AddGameEffect
 import ucb.playswap.feature.game.presentation.state.MyGamesEffect
 import ucb.playswap.feature.game.presentation.viewmodel.AddGameViewModel
 import ucb.playswap.feature.game.presentation.viewmodel.MyGamesViewModel
-import ucb.playswap.feature.home.presentation.screen.PlaySwapBottomNav
 
 @Composable
 fun MatchDetailScreen(
@@ -134,15 +134,7 @@ fun MatchDetailScreen(
 }
 
 @Composable
-fun MyGamesScreen(
-    onBack: () -> Unit,
-    onAddNewGame: (String) -> Unit,
-    onNavigateToHome: () -> Unit,
-    onNavigateToSearch: () -> Unit,
-    onNavigateToExchanges: () -> Unit,
-    onNavigateToProfile: () -> Unit,
-    onNavigateToChats: () -> Unit = {}
-) {
+fun MyGamesScreen(onAddNewGame: (String) -> Unit) {
     val vm = koinViewModel<MyGamesViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -200,21 +192,6 @@ fun MyGamesScreen(
                 }
             }
         },
-        bottomBar = {
-            PlaySwapBottomNav(
-                currentTab = 2,
-                onTabSelected = { tab ->
-                    when (tab) {
-                        0 -> onNavigateToHome()
-                        1 -> onNavigateToSearch()
-                        3 -> onNavigateToExchanges()
-                        4 -> onNavigateToProfile()
-
-                        5 -> onNavigateToChats()
-                    }
-                }
-            )
-        },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { onAddNewGame(if (state.selectedTab == 0) "owned" else "wishlist") },
@@ -232,6 +209,7 @@ fun MyGamesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .mainTabSwipe()
                 .padding(horizontal = ScreenPadding)
         ) {
             if (state.busy) {

@@ -59,8 +59,12 @@ class RestExchanges(private val client: HttpClient) : ExchangeRepository {
         }
     }
 
-    override suspend fun exchanges(tab: String) = pages { page ->
-        client.get("exchanges") { parameter("tab", tab); parameter("page", page) }.body<Page<ExchangeDto>>()
+    override suspend fun exchanges(tab: String, counterpartId: Long?) = pages { page ->
+        client.get("exchanges") {
+            parameter("tab", tab)
+            parameter("page", page)
+            counterpartId?.let { parameter("counterpartId", it) }
+        }.body<Page<ExchangeDto>>()
     }.map { ExchangeRow(it.id, it.status, it.counterpart, it.offeredTitles, it.requestedTitles, it.canAccept, it.dueDate, it.returnConfirmedByMe) }
 
     override suspend fun reject(id: Long) { apiCall { client.post("exchanges/$id/reject") } }

@@ -31,5 +31,5 @@ public interface IExchangeService
     Task Reject(uint actor, uint id);
     Task ConfirmReturn(uint actor, uint id);
     Task Accept(uint actor, uint id);
-    Task<Page<ExchangeDto>> List(uint actor, string tab, int page, int size);
+    Task<Page<ExchangeDto>> List(uint actor, string tab, int page, int size, uint? counterpartId = null);
 }

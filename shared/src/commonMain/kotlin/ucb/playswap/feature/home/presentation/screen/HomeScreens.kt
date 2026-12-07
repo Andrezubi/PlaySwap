@@ -1,5 +1,6 @@
 package ucb.playswap.feature.home.presentation.screen
 
+import ucb.playswap.navigation.mainTabSwipe
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
@@ -26,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
@@ -41,16 +43,8 @@ import playswap.shared.generated.resources.*
 import ucb.playswap.core.theme.*
 
 @Composable
-fun HomeFeedScreen(
-    onNavigateToNotifications: () -> Unit,
-    onNavigateToDetail: (String) -> Unit,
-    onNavigateToSearch: () -> Unit,
-    onNavigateToMyGames: () -> Unit,
-    onNavigateToExchanges: () -> Unit,
-    onNavigateToProfile: () -> Unit,
-    onNavigateToChats: () -> Unit = {}
-) {
-    val vm = koinViewModel<ExchangeViewModel>()
+fun HomeFeedScreen(onNavigateToNotifications: () -> Unit, onNavigateToDetail: (String) -> Unit) {
+    val vm = koinViewModel<ExchangeViewModel>(key = "home")
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.catalog("", includeName = true) }
     val notifications = koinInject<NotificationRepository>()
@@ -114,25 +108,10 @@ fun HomeFeedScreen(
                 }
             }
         },
-        bottomBar = {
-            PlaySwapBottomNav(
-                currentTab = 0,
-                onTabSelected = { tab ->
-                    when (tab) {
-                        1 -> onNavigateToSearch()
-                        2 -> onNavigateToMyGames()
-                        3 -> onNavigateToExchanges()
-                        4 -> onNavigateToProfile()
-
-                        5 -> onNavigateToChats()
-                    }
-                }
-            )
-        },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxSize().padding(padding).mainTabSwipe().padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
@@ -225,7 +204,7 @@ fun PlaySwapBottomNav(
                     selectedTextColor = MaterialTheme.colorScheme.secondary,
                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    indicatorColor = Color.Transparent
+                    indicatorColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.13f)
                 )
             )
         }
@@ -233,17 +212,9 @@ fun PlaySwapBottomNav(
 }
 
 @Composable
-fun SearchScreen(
-    onBack: () -> Unit,
-    onNavigateToDetail: (String) -> Unit,
-    onNavigateToHome: () -> Unit,
-    onNavigateToMyGames: () -> Unit,
-    onNavigateToExchanges: () -> Unit,
-    onNavigateToProfile: () -> Unit,
-    onNavigateToChats: () -> Unit = {}
-) {
-    var query by remember { mutableStateOf("") }
-    val vm = koinViewModel<ExchangeViewModel>()
+fun SearchScreen(onNavigateToDetail: (String) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val vm = koinViewModel<ExchangeViewModel>(key = "search")
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.refreshParameters() }
     val consoles = mapOf("PS5" to "PlayStation 5", "PS4" to "PlayStation 4", "Xbox" to "Xbox Series X", "Switch" to "Nintendo Switch")
@@ -251,7 +222,7 @@ fun SearchScreen(
         val number = if (km == km.toInt().toDouble()) km.toInt().toString() else km.toString()
         stringResource(Res.string.distance_km, number)
     }
-    var selectedFilter by remember { mutableStateOf<String?>(null) }
+    var selectedFilter by rememberSaveable { mutableStateOf<String?>(null) }
     androidx.lifecycle.compose.LifecycleResumeEffect(query, selectedFilter) {
         vm.catalog(query, console = consoles[selectedFilter])
         onPauseOrDispose { }
@@ -295,24 +266,9 @@ fun SearchScreen(
                 }
             }
         },
-        bottomBar = {
-            PlaySwapBottomNav(
-                currentTab = 1,
-                onTabSelected = { tab ->
-                    when (tab) {
-                        0 -> onNavigateToHome()
-                        2 -> onNavigateToMyGames()
-                        3 -> onNavigateToExchanges()
-                        4 -> onNavigateToProfile()
-
-                        5 -> onNavigateToChats()
-                    }
-                }
-            )
-        },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(20.dp),
+        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).mainTabSwipe().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Text(stringResource(Res.string.results), fontSize = 11.sp)

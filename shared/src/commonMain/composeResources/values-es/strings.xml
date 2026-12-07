@@ -144,4 +144,6 @@
     <string name="reject">Rechazar</string>
     <string name="confirm_return">Confirmar devolución</string>
     <string name="awaiting_return">Esperando confirmación de la otra persona</string>
+    <string name="related_exchanges">Intercambios relacionados</string>
+    <string name="chat_author_preview">%1$s: %2$s</string>
 </resources>
