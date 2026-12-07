@@ -136,8 +136,8 @@ api.MapGet("/copies", (IExchangeService service, ClaimsPrincipal user, string? s
 api.MapGet("/copies/{id:long}", (uint id, IExchangeService service) => service.Copy(id));
 api.MapPost("/exchanges", async (Proposal request, ClaimsPrincipal user, IExchangeService service) =>
     Results.Json(await service.Propose(Actor(user), request), statusCode: 201)).Produces<CreatedExchange>(201);
-api.MapGet("/exchanges", (IExchangeService service, ClaimsPrincipal user, string? tab, int? page, int? pageSize) =>
-    service.List(Actor(user), tab ?? "pending", page ?? 1, pageSize ?? 20));
+api.MapGet("/exchanges", (IExchangeService service, ClaimsPrincipal user, string? tab, int? page, int? pageSize, uint? counterpartId) =>
+    service.List(Actor(user), tab ?? "pending", page ?? 1, pageSize ?? 20, counterpartId));
 api.MapPost("/exchanges/{id:long}/accept", async (uint id, IExchangeService service, ClaimsPrincipal user) => {
     await service.Accept(Actor(user), id);
     return Results.NoContent();

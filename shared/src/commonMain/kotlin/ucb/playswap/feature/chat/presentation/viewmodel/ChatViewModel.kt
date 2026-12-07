@@ -92,7 +92,7 @@ class ChatViewModel(private val repository: ChatRepository, private val config: 
         val snapshot = state.value
         val id = snapshot.conversation?.id ?: return
         if (snapshot.sending || !ChatRules.valid(snapshot.draft)) return
-        mutable.update { it.copy(sending = true, error = null) }
+        mutable.update { it.copy(sending = true, sendError = null) }
         viewModelScope.launch {
             try {
                 val message = repository.send(id, snapshot.draft)
@@ -100,7 +100,7 @@ class ChatViewModel(private val repository: ChatRepository, private val config: 
                 mutable.update { it.copy(draft = if (it.draft == snapshot.draft) "" else it.draft) }
                 events.emit(ChatEffect.Sent)
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { fail(e) }
+            catch (e: Exception) { mutable.update { it.copy(sendError = (e as? ApiFailure)?.reason ?: Failure.Server) } }
             finally { mutable.update { it.copy(sending = false) } }
         }
     }
@@ -120,23 +120,49 @@ class ChatViewModel(private val repository: ChatRepository, private val config: 
     private fun fail(e: Exception) { mutable.update { it.copy(error = (e as? ApiFailure)?.reason ?: Failure.Server) } }
 }
 
-class ConversationsViewModel(private val repository: ChatRepository) : ViewModel() {
+class ConversationsViewModel(
+    private val repository: ChatRepository,
+    private val config: RemoteConfigRepository
+) : ViewModel() {
     private val mutable = MutableStateFlow(ConversationsState())
     val state = mutable.asStateFlow()
+    private val listLock = Mutex()
+
+    suspend fun observe() {
+        refresh(reset = true, showProgress = state.value.items.isEmpty())
+        val interval = config.fetch().chatPollSeconds.coerceIn(3, 60)
+        while (currentCoroutineContext().isActive) {
+            delay(interval * 1000L)
+            refresh(reset = true, showProgress = false)
+        }
+    }
+
     fun load(reset: Boolean = false) {
-        if (state.value.busy || (!reset && !state.value.hasMore)) return
-        val number = if (reset) 1 else state.value.page
-        mutable.update { it.copy(busy = true, error = null) }
-        viewModelScope.launch {
-            try {
-                val page = repository.conversations(number)
-                mutable.update {
-                    val items = ((if (reset) emptyList() else it.items) + page.items).distinctBy { c -> c.id }
-                    it.copy(items = items, page = number + 1, hasMore = page.items.isNotEmpty() && items.size < page.totalCount)
-                }
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { mutable.update { it.copy(error = (e as? ApiFailure)?.reason ?: Failure.Server) } }
-            finally { mutable.update { it.copy(busy = false) } }
+        if (listLock.isLocked) return
+        viewModelScope.launch { refresh(reset, showProgress = true) }
+    }
+
+    private suspend fun refresh(reset: Boolean, showProgress: Boolean) = listLock.withLock {
+        val previous = state.value
+        if (!reset && !previous.hasMore) return@withLock
+        mutable.update { it.copy(busy = showProgress) }
+        try {
+            var number = if (reset) 1 else previous.page
+            val lastPage = if (reset) maxOf(1, previous.page - 1) else number
+            val items = (if (reset) emptyList() else previous.items).associateByTo(linkedMapOf()) { it.id }
+            var hasMore: Boolean
+            do {
+                val page = repository.conversations(number++)
+                page.items.forEach { items[it.id] = it }
+                hasMore = page.items.isNotEmpty() && items.size < page.totalCount
+            } while (number <= lastPage && hasMore)
+            mutable.update { it.copy(items = items.values.toList(), page = number, hasMore = hasMore, error = null) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            mutable.update { it.copy(error = (e as? ApiFailure)?.reason ?: Failure.Server) }
+        } finally {
+            mutable.update { it.copy(busy = false) }
         }
     }
 }

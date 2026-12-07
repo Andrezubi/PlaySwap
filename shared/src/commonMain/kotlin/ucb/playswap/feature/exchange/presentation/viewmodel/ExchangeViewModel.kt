@@ -104,9 +104,14 @@ class ExchangeViewModel(
         submitted.emit(Unit)
     }
 
-    fun list(tab: String) = runLoad {
-        mutable.update { it.copy(exchanges = emptyList()) }
-        val rows = repository.exchanges(tab)
+    private var currentTab: String? = null
+    private var counterpartId: Long? = null
+
+    fun list(tab: String, peer: Long? = null) = runLoad {
+        if (currentTab != tab || counterpartId != peer) mutable.update { it.copy(exchanges = emptyList()) }
+        currentTab = tab
+        counterpartId = peer
+        val rows = repository.exchanges(tab, peer)
         mutable.update { it.copy(exchanges = rows) }
     }
 
@@ -118,7 +123,7 @@ class ExchangeViewModel(
         mutable.update { it.copy(changingExchange = true) }
         try {
             action()
-            val rows = repository.exchanges(tab)
+            val rows = repository.exchanges(tab, counterpartId)
             mutable.update { it.copy(exchanges = rows) }
         } finally {
             mutable.update { it.copy(changingExchange = false) }

@@ -1,5 +1,6 @@
 package ucb.playswap.feature.exchange.presentation.screen
 
+import ucb.playswap.navigation.mainTabSwipe
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -35,7 +36,6 @@ import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.painterResource
 import playswap.shared.generated.resources.*
 import ucb.playswap.core.theme.*
-import ucb.playswap.feature.home.presentation.screen.PlaySwapBottomNav
 
 @Composable
 fun RequestFormScreen(
@@ -166,21 +166,17 @@ fun RequestSentScreen(
 
 @Composable
 fun ExchangesListScreen(
-    onBack: () -> Unit,
-    onConversations: () -> Unit = {},
-    onExchangeChat: (Long) -> Unit = {},
-    onNavigateToHome: () -> Unit,
-    onNavigateToSearch: () -> Unit,
-    onNavigateToMyGames: () -> Unit,
-    onNavigateToProfile: () -> Unit,
-    onNavigateToChats: () -> Unit = {}
+    onConversations: () -> Unit,
+    onExchangeChat: (Long) -> Unit,
+    counterpartId: Long? = null,
+    onBack: (() -> Unit)? = null
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     val tabs = listOf("pending", "active", "history")
     val vm = koinViewModel<ExchangeViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
-    androidx.lifecycle.compose.LifecycleResumeEffect(selectedTab) {
-        vm.list(tabs[selectedTab])
+    androidx.lifecycle.compose.LifecycleResumeEffect(selectedTab, counterpartId) {
+        vm.list(tabs[selectedTab], counterpartId)
         onPauseOrDispose { }
     }
 
@@ -188,8 +184,11 @@ fun ExchangesListScreen(
         topBar = {
             Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    onBack?.let { back ->
+                        IconButton(onClick = back) { BackIcon(Modifier.size(20.dp), MaterialTheme.colorScheme.onSurface) }
+                    }
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(Res.string.list_title), style = ExchangeHeading, color = MaterialTheme.colorScheme.onBackground)
+                        Text(stringResource(if (counterpartId == null) Res.string.list_title else Res.string.related_exchanges), style = ExchangeHeading, color = MaterialTheme.colorScheme.onBackground)
                         Text(stringResource(Res.string.list_sub), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     val chats = stringResource(Res.string.conversations)
@@ -206,31 +205,17 @@ fun ExchangesListScreen(
                 }
             }
         },
-        bottomBar = {
-            PlaySwapBottomNav(
-                currentTab = 3,
-                onTabSelected = { tab ->
-                    when (tab) {
-                        0 -> onNavigateToHome()
-                        1 -> onNavigateToSearch()
-                        2 -> onNavigateToMyGames()
-                        4 -> onNavigateToProfile()
-
-                        5 -> onNavigateToChats()
-                    }
-                }
-            )
-        },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = ScreenPadding),
+        LazyColumn(modifier = Modifier.fillMaxSize().padding(padding).mainTabSwipe().padding(horizontal = ScreenPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
-                LoadStatus(state) { vm.list(tabs[selectedTab]) }
+                LoadStatus(state) { vm.list(tabs[selectedTab], counterpartId) }
                 if (!state.busy && state.error == null && state.exchanges.isEmpty()) Text(stringResource(Res.string.empty_rows))
             }
             items(state.exchanges, key = { it.id }) { row ->
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -240,7 +225,12 @@ fun ExchangesListScreen(
                             }
                             Spacer(Modifier.width(10.dp))
                             Text(row.counterpart, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            val accent = if (row.status == "Pending") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                            val accent = when (row.status) {
+                                "Pending" -> MaterialTheme.colorScheme.primary
+                                "Rejected" -> MaterialTheme.colorScheme.error
+                                "Cancelled" -> MaterialTheme.colorScheme.onSurfaceVariant
+                                else -> MaterialTheme.colorScheme.secondary
+                            }
                             Surface(shape = RoundedCornerShape(8.dp), color = accent.copy(alpha = 0.15f)) {
                                 Text(stringResource(when (row.status) {
                                     "Accepted" -> Res.string.accepted
@@ -252,14 +242,14 @@ fun ExchangesListScreen(
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Column(Modifier.widthIn(max = 80.dp)) {
+                            Column(Modifier.align(Alignment.Top).widthIn(max = 80.dp)) {
                                 row.offered.forEach { title ->
                                     Cover(title, Modifier.size(60.dp, 80.dp))
                                     Text(title, fontSize = 12.sp)
                                 }
                             }
                             RepeatIcon(Modifier.size(20.dp), MaterialTheme.colorScheme.secondary)
-                            Column(Modifier.widthIn(max = 80.dp)) {
+                            Column(Modifier.align(Alignment.Top).widthIn(max = 80.dp)) {
                                 row.requested.forEach { title ->
                                     Cover(title, Modifier.size(60.dp, 80.dp))
                                     Text(title, fontSize = 12.sp)

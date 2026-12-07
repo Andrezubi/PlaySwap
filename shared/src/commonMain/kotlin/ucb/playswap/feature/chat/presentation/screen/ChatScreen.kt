@@ -39,6 +39,7 @@ fun ChatScreen(
     onNavigateToProfile: () -> Unit,
     conversationId: Long = 0, peerId: Long = 0, exchangeId: Long = 0,
     vm: ChatViewModel = koinViewModel(),
+    onRelatedExchanges: (Long) -> Unit = {},
     onNavigateToChats: () -> Unit = {}
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -62,7 +63,12 @@ fun ChatScreen(
                     }
                     Spacer(Modifier.width(12.dp))
                     Text(state.conversation?.counterpartName ?: stringResource(Res.string.chat),
-                        fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    state.conversation?.let { thread ->
+                        TextButton(modifier = Modifier.testTag("chat.related"), onClick = { onRelatedExchanges(thread.counterpartId) }) {
+                            Text(stringResource(Res.string.bottom_exchanges))
+                        }
+                    }
                 }
             }
         },
@@ -92,10 +98,10 @@ fun ChatScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            state.error?.let { error -> Row(Modifier.padding(horizontal = 16.dp).testTag("chat.error")) {
+            (state.sendError ?: state.error)?.let { error -> Row(Modifier.padding(horizontal = 16.dp).testTag("chat.error")) {
                 FailureText(error)
             } }
-            if (!state.loading && state.error == null && state.conversation != null && state.messages.isEmpty()) {
+            if (!state.loading && state.error == null && state.sendError == null && state.conversation != null && state.messages.isEmpty()) {
                 Text(stringResource(Res.string.chat_empty), Modifier.padding(16.dp))
             }
             LazyColumn(Modifier.fillMaxSize().testTag("chat.messages"), state = list, reverseLayout = true,

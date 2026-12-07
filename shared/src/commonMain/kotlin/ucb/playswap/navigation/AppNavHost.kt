@@ -94,27 +94,8 @@ fun AppNavHost(
                     onBack = { navController.popBackStack() }
                 )
             }
-            composable<NavRoute.HomeFeed> {
-                HomeFeedScreen(
-                    onNavigateToChats = { navController.navigate(NavRoute.Conversations) { launchSingleTop = true } },
-                    onNavigateToNotifications = { navController.navigate(NavRoute.Notifications) },
-                    onNavigateToDetail = { gameId -> navController.navigate(NavRoute.MatchDetail(gameId)) },
-                    onNavigateToSearch = { navController.navigate(NavRoute.Search) },
-                    onNavigateToMyGames = { navController.navigate(NavRoute.MyGames) },
-                    onNavigateToExchanges = { navController.navigate(NavRoute.ExchangesList) },
-                    onNavigateToProfile = { navController.navigate(NavRoute.Profile) }
-                )
-            }
-            composable<NavRoute.Search> {
-                SearchScreen(
-                    onNavigateToChats = { navController.navigate(NavRoute.Conversations) { launchSingleTop = true } },
-                    onBack = { navController.popBackStack() },
-                    onNavigateToDetail = { gameId -> navController.navigate(NavRoute.MatchDetail(gameId)) },
-                    onNavigateToHome = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } },
-                    onNavigateToMyGames = { navController.navigate(NavRoute.MyGames) },
-                    onNavigateToExchanges = { navController.navigate(NavRoute.ExchangesList) },
-                    onNavigateToProfile = { navController.navigate(NavRoute.Profile) }
-                )
+            composable<NavRoute.HomeFeed> { entry ->
+                MainTabs(entry, navController)
             }
             composable<NavRoute.MatchDetail> { backStackEntry ->
                 val route = backStackEntry.toRoute<NavRoute.MatchDetail>()
@@ -123,17 +104,6 @@ fun AppNavHost(
                     onBack = { navController.popBackStack() },
                     onRequestSwap = { navController.navigate(NavRoute.RequestForm(route.gameId)) },
                     onNavigateChat = { peer -> navController.navigate(NavRoute.Chat(peerId = peer)) }
-                )
-            }
-            composable<NavRoute.MyGames> {
-                MyGamesScreen(
-                    onNavigateToChats = { navController.navigate(NavRoute.Conversations) { launchSingleTop = true } },
-                    onBack = { navController.popBackStack() },
-                    onAddNewGame = { target -> navController.navigate(NavRoute.AddGame(target)) },
-                    onNavigateToHome = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } },
-                    onNavigateToSearch = { navController.navigate(NavRoute.Search) },
-                    onNavigateToExchanges = { navController.navigate(NavRoute.ExchangesList) },
-                    onNavigateToProfile = { navController.navigate(NavRoute.Profile) }
                 )
             }
             composable<NavRoute.AddGame> { backStackEntry ->
@@ -154,57 +124,45 @@ fun AppNavHost(
             }
             composable<NavRoute.RequestSent> {
                 RequestSentScreen(
-                    onNavigateHome = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } }
+                    onNavigateHome = { navController.openMainTab(0) }
                 )
             }
-            composable<NavRoute.ExchangesList> {
+            composable<NavRoute.RelatedExchanges> { entry ->
                 ExchangesListScreen(
-                    onNavigateToChats = { navController.navigate(NavRoute.Conversations) { launchSingleTop = true } },
-                    onConversations = { navController.navigate(NavRoute.Conversations) },
-                    onExchangeChat = { navController.navigate(NavRoute.Chat(exchangeId = it)) },
+                    counterpartId = entry.toRoute<NavRoute.RelatedExchanges>().counterpartId,
                     onBack = { navController.popBackStack() },
-                    onNavigateToHome = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } },
-                    onNavigateToSearch = { navController.navigate(NavRoute.Search) },
-                    onNavigateToMyGames = { navController.navigate(NavRoute.MyGames) },
-                    onNavigateToProfile = { navController.navigate(NavRoute.Profile) }
+                    onConversations = { navController.openMainTab(5) },
+                    onExchangeChat = { navController.popBackStack() }
                 )
             }
-            composable<NavRoute.Conversations> {
-                ucb.playswap.feature.chat.presentation.screen.ConversationsScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpen = { navController.navigate(NavRoute.Chat(conversationId = it)) },
-                    onNewChat = { navController.navigate(NavRoute.Search) },
-                    onTabSelected = { tab -> when (tab) {
-                        0 -> navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } }
-                        1 -> navController.navigate(NavRoute.Search)
-                        2 -> navController.navigate(NavRoute.MyGames)
-                        3 -> navController.navigate(NavRoute.ExchangesList)
-                        4 -> navController.navigate(NavRoute.Profile)
-                    } }
-                )
-            }
+            // Resolve destinations saved by previous versions into their primary tab.
+            composable<NavRoute.Search> { LaunchedEffect(Unit) { navController.openMainTab(1) } }
+            composable<NavRoute.MyGames> { LaunchedEffect(Unit) { navController.openMainTab(2) } }
+            composable<NavRoute.ExchangesList> { LaunchedEffect(Unit) { navController.openMainTab(3) } }
+            composable<NavRoute.Conversations> { LaunchedEffect(Unit) { navController.openMainTab(5) } }
             composable<NavRoute.Chat> { backStackEntry ->
                 val route = backStackEntry.toRoute<NavRoute.Chat>()
                 ChatScreen(
-                    onNavigateToChats = { navController.navigate(NavRoute.Conversations) { launchSingleTop = true } },
+                    onNavigateToChats = { navController.openMainTab(5) },
+                    onRelatedExchanges = { navController.navigate(NavRoute.RelatedExchanges(it)) },
                     conversationId = route.conversationId, peerId = route.peerId, exchangeId = route.exchangeId,
                     onBack = { navController.popBackStack() },
-                    onNavigateToHome = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } },
-                    onNavigateToSearch = { navController.navigate(NavRoute.Search) },
-                    onNavigateToMyGames = { navController.navigate(NavRoute.MyGames) },
-                    onNavigateToExchanges = { navController.navigate(NavRoute.ExchangesList) },
+                    onNavigateToHome = { navController.openMainTab(0) },
+                    onNavigateToSearch = { navController.openMainTab(1) },
+                    onNavigateToMyGames = { navController.openMainTab(2) },
+                    onNavigateToExchanges = { navController.openMainTab(3) },
                     onNavigateToProfile = { navController.navigate(NavRoute.Profile) }
                 )
             }
             composable<NavRoute.Profile> {
                 ProfileScreen(
-                    onNavigateToChats = { navController.navigate(NavRoute.Conversations) { launchSingleTop = true } },
+                    onNavigateToChats = { navController.openMainTab(5) },
                     onBack = { navController.popBackStack() },
                     onNavigateSettings = { navController.navigate(NavRoute.Settings) },
-                    onNavigateMyGames = { navController.navigate(NavRoute.MyGames) },
-                    onNavigateToHome = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } },
-                    onNavigateToSearch = { navController.navigate(NavRoute.Search) },
-                    onNavigateToExchanges = { navController.navigate(NavRoute.ExchangesList) }
+                    onNavigateMyGames = { navController.openMainTab(2) },
+                    onNavigateToHome = { navController.openMainTab(0) },
+                    onNavigateToSearch = { navController.openMainTab(1) },
+                    onNavigateToExchanges = { navController.openMainTab(3) }
                 )
             }
             composable<NavRoute.Rating> {
@@ -215,14 +173,14 @@ fun AppNavHost(
             }
             composable<NavRoute.Settings> {
                 SettingsScreen(
-                    onNavigateToChats = { navController.navigate(NavRoute.Conversations) { launchSingleTop = true } },
+                    onNavigateToChats = { navController.openMainTab(5) },
                     preferences = preferences, preferencesVm = preferencesVm,
                     onBack = { navController.popBackStack() },
                     onLogout = { scope.launch { session.save(null) } },
-                    onNavigateToHome = { navController.navigate(NavRoute.HomeFeed) { popUpTo<NavRoute.HomeFeed> { inclusive = true } } },
-                    onNavigateToSearch = { navController.navigate(NavRoute.Search) },
-                    onNavigateToMyGames = { navController.navigate(NavRoute.MyGames) },
-                    onNavigateToExchanges = { navController.navigate(NavRoute.ExchangesList) },
+                    onNavigateToHome = { navController.openMainTab(0) },
+                    onNavigateToSearch = { navController.openMainTab(1) },
+                    onNavigateToMyGames = { navController.openMainTab(2) },
+                    onNavigateToExchanges = { navController.openMainTab(3) },
                     onNavigateToProfile = { navController.navigate(NavRoute.Profile) }
                 )
             }
