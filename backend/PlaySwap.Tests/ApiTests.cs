@@ -23,6 +23,12 @@ public class ApiTests
     }
 
     [Theory]
+    [InlineData("/conversations", "GET")]
+    [InlineData("/conversations/1", "GET")]
+    [InlineData("/conversations/direct", "POST")]
+    [InlineData("/conversations/1/messages", "GET")]
+    [InlineData("/conversations/1/messages", "POST")]
+    [InlineData("/conversations/1/read", "POST")]
     [InlineData("/profile", "GET")]
     [InlineData("/copies", "GET")]
     [InlineData("/exchanges", "GET")]
@@ -54,6 +60,7 @@ public class ApiTests
         var paths = json.RootElement.GetProperty("paths");
         foreach (var path in new[] { "/auth/login", "/auth/me", "/profile", "/copies", "/copies/{id}", "/copies/{id}/comparison",
             "/exchanges", "/exchanges/{id}/accept", "/notifications", "/notifications/{id}/read",
+            "/conversations", "/conversations/{id}", "/conversations/direct", "/conversations/{id}/messages", "/conversations/{id}/read",
             "/consoles", "/games", "/library/copies", "/library/copies/{id}", "/wishlist", "/wishlist/{gameId}" })
             Assert.True(paths.TryGetProperty(path, out _), path);
     }

@@ -40,7 +40,8 @@ fun HomeFeedScreen(
     onNavigateToSearch: () -> Unit,
     onNavigateToMyGames: () -> Unit,
     onNavigateToExchanges: () -> Unit,
-    onNavigateToProfile: () -> Unit
+    onNavigateToProfile: () -> Unit,
+    onNavigateToChats: () -> Unit = {}
 ) {
     val vm = koinViewModel<ExchangeViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
@@ -91,6 +92,8 @@ fun HomeFeedScreen(
                         2 -> onNavigateToMyGames()
                         3 -> onNavigateToExchanges()
                         4 -> onNavigateToProfile()
+
+                        5 -> onNavigateToChats()
                     }
                 }
             )
@@ -158,9 +161,11 @@ fun PlaySwapBottomNav(
         containerColor = MaterialTheme.colorScheme.background,
         tonalElevation = 8.dp
     ) {
-        val items = listOf(Res.string.bottom_home, Res.string.bottom_search, Res.string.bottom_games, Res.string.bottom_exchanges, Res.string.bottom_profile)
+        val items = listOf(0 to Res.string.bottom_home, 1 to Res.string.bottom_search,
+            2 to Res.string.bottom_games, 3 to Res.string.bottom_exchanges,
+            5 to Res.string.bottom_chats, 4 to Res.string.bottom_profile)
 
-        items.forEachIndexed { index, item ->
+        items.forEach { (index, item) ->
             NavigationBarItem(
                 modifier = Modifier.testTag("nav.$index"),
                 selected = currentTab == index,
@@ -172,6 +177,7 @@ fun PlaySwapBottomNav(
                         1 -> SearchIcon(modifier = Modifier.size(22.dp), color = iconColor)
                         2 -> BookIcon(modifier = Modifier.size(22.dp), color = iconColor)
                         3 -> RepeatIcon(modifier = Modifier.size(22.dp), color = iconColor)
+                        5 -> ChatIcon(modifier = Modifier.size(22.dp), color = iconColor)
                         else -> PersonIcon(modifier = Modifier.size(22.dp), color = iconColor)
                     }
                 },
@@ -195,7 +201,8 @@ fun SearchScreen(
     onNavigateToHome: () -> Unit,
     onNavigateToMyGames: () -> Unit,
     onNavigateToExchanges: () -> Unit,
-    onNavigateToProfile: () -> Unit
+    onNavigateToProfile: () -> Unit,
+    onNavigateToChats: () -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
     val vm = koinViewModel<ExchangeViewModel>()
@@ -256,6 +263,8 @@ fun SearchScreen(
                         2 -> onNavigateToMyGames()
                         3 -> onNavigateToExchanges()
                         4 -> onNavigateToProfile()
+
+                        5 -> onNavigateToChats()
                     }
                 }
             )

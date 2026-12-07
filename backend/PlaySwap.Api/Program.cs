@@ -17,6 +17,7 @@ var connection = Required("ConnectionStrings:SwapPlay");
 builder.Services.AddDbContext<SwapDb>(o => o.UseMySQL(connection));
 builder.Services.AddScoped<IExchangeService, ExchangeService>();
 builder.Services.AddScoped<ILibraryService, LibraryService>();
+builder.Services.AddScoped<IChatService, ChatService>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 var issuer = Required("Jwt:Issuer");
 var audience = Required("Jwt:Audience");
@@ -170,6 +171,21 @@ api.MapDelete("/wishlist/{gameId:long}", async (uint gameId, ClaimsPrincipal use
     await service.RemoveWishlist(Actor(user), gameId);
     return Results.NoContent();
 });
+api.MapGet("/conversations", (ClaimsPrincipal user, IChatService service, int? page, int? pageSize, uint? exchangeId) =>
+    service.List(Actor(user), page ?? 1, pageSize ?? 20, exchangeId)).Produces<Page<ConversationDto>>();
+api.MapGet("/conversations/{id:long}", (uint id, ClaimsPrincipal user, IChatService service) =>
+    service.Get(Actor(user), id)).Produces<ConversationDto>().ProducesProblem(404);
+api.MapPost("/conversations/direct", (DirectConversationRequest request, ClaimsPrincipal user, IChatService service) =>
+    service.Direct(Actor(user), request.UserId)).Produces<ConversationDto>().ProducesProblem(400).ProducesProblem(404);
+api.MapGet("/conversations/{id:long}/messages", (uint id, ClaimsPrincipal user, IChatService service, uint? beforeMessageId, int? limit) =>
+    service.Messages(Actor(user), id, beforeMessageId, limit ?? 20)).Produces<MessagePage>().ProducesProblem(404);
+api.MapPost("/conversations/{id:long}/messages", async (uint id, SendMessageRequest request, ClaimsPrincipal user, IChatService service) =>
+    Results.Json(await service.Send(Actor(user), id, request.Content), statusCode: 201))
+    .Produces<MessageDto>(201).ProducesProblem(400).ProducesProblem(404);
+api.MapPost("/conversations/{id:long}/read", async (uint id, ReadConversationRequest request, ClaimsPrincipal user, IChatService service) => {
+    await service.Read(Actor(user), id, request.ThroughMessageId);
+    return Results.NoContent();
+}).Produces(204).ProducesProblem(404);
 await app.RunAsync();
 
 public partial class Program { }

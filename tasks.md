@@ -180,16 +180,18 @@ MySQL 9; non-participants get 404.
 
 ## 7. Chat
 
-- [ ] Backend `GET /conversations`, `GET /conversations/{id}`, `POST /conversations/direct` (find-or-create for a
+- [x] Backend `GET /conversations`, `GET /conversations/{id}`, `POST /conversations/direct` (find-or-create for a
       user pair, no duplicates), `GET /conversations/{id}/messages?beforeMessageId&limit`,
       `POST /conversations/{id}/messages`, `POST /conversations/{id}/read`.
-- [ ] Participant-only; sender from claims; message length validation; `NewMessage` notification; no message
+- [x] Participant-only; sender from claims; message length validation; `NewMessage` notification; no message
       content in logs.
-- [ ] Mobile: connect chat (without meeting buttons / presence), history pagination, send, read state, polling
+- [x] Mobile: connect chat (without meeting buttons / presence), history pagination, send, read state, polling
       interval from Remote Config default, one-time effects via SharedFlow.
-- [ ] Tests: membership/IDOR, pagination, duplicate-pair prevention, notification creation, mappers, ViewModels.
+- [x] Tests: membership/IDOR, pagination, duplicate-pair prevention, notification creation, mappers, ViewModels.
 
 **Acceptance:** two users can chat, history paginates, non-members get 404; tests pass.
+
+**Validación Android de esta implementación:** pendiente de ejecutar `ChatUiTest` en un teléfono o AVD con aceleración. Ver registro al final; no cerrar la aceptación visual con pruebas no ejecutadas.
 
 ## 8. Reviews
 
@@ -360,3 +362,54 @@ Base Git `40f2ed224dd84e4138e47f22161ed971aa8e0808`. Se reutilizaron el intercam
 | Ejecución de Testcontainers | Marvin o CI: iniciar Docker con contenedores Linux y ejecutar el comando `Category=MySQL9` sin el lanzador portátil. |
 | Publicar exactamente 21 si se desea durante la defensa | Administrador del proyecto de desarrollo autorizado: publicar opciones `[3,21,30]` y predeterminado `21`, anotar versión y capturar el formulario nuevo. Este checkout apunta a `playswap-86ae5`. No consta acceso de edición a `dispositivos-moviles-23f66`. |
 | Alcance visual y de plataforma | El inventario conserva el enlace a la exportación oficial. La comparación muestra las ocho pantallas lado a lado. Verificación de esta entrega en Android. Las funciones secundarias y su paridad visual completa conservan el estado del backlog. |
+
+
+## Conversaciones — inspección del 6 de diciembre de 2026
+
+Baseline: `8e1dff2`, árbol limpio antes de editar (`git --git-dir=.git --work-tree=. status --short`). Revisados catálogo y Gradle KMP, navegación, Koin, sesión/Ktor, temas y recursos ES/EN, pantallas existentes, API .NET y mapeos EF, `DATABASE.txt`, decisiones y contrato. Chat era una maqueta con datos fijos; las propuestas ya persisten Conversation. No se cambia esquema ni versiones. `PlaySwap.pdf` no está en el checkout: se inspeccionó la exportación oficial `09_chat-screen.png` del commit `24c5f38` como referencia visual. No hay conexión configurada a una BD de desarrollo activa; se verificará el esquema con una instancia desechable MySQL 9. No se usan datos ni credenciales de producción.
+
+
+### Conversaciones — resultados del 7 de diciembre de 2026
+
+- Implementados los seis endpoints y DTOs del contrato. JWT y pertenencia se verifican en el backend. Los mensajes nuevos y su notificación se guardan juntos; envío/lectura toman el mismo bloqueo de conversación para no marcar llegadas posteriores como leídas. La creación directa bloquea los dos usuarios en orden ascendente y evita duplicados entre procesos. Sin cambios de esquema ni de versiones.
+- Android/KMP conectado con Koin, navegación por conversación/usuario/intercambio, estados inmutables y efectos SharedFlow, borrador conservado al fallar, guardas contra doble envío, historial con cursor, sondeo ligado al ciclo de vida y a Remote Config (defecto 5 segundos). Se recorre el intervalo nuevo completo aunque lleguen más de 50 mensajes entre consultas. Entrada desde detalle del juego, tarjeta de intercambio, listado de conversaciones y notificación NewMessage.
+- ES/EN: 135 claves por idioma, cero diferencias de nombres. El chat utiliza las paletas existentes Light/Dark. Dominio del chat sin importaciones de Compose, Ktor, Android o Firebase. `git diff --check` correcto.
+
+| Comando / comprobación | Resultado observado |
+|---|---|
+| `dotnet test backend/PlaySwap.Tests/PlaySwap.Tests.csproj --no-restore --filter 'Category!=MySQL9' -m:1 -p:UseSharedCompilation=false` | 51 aprobadas después de corregir la proyección de conversación para el proveedor MySQL. Backend .NET 10 compilado. |
+| MySQL Community 9.5.0 Windows, instancia nueva y desechable, snapshot `DATABASE.txt`; `dotnet test backend/PlaySwap.Tests/PlaySwap.Tests.csproj --no-build --no-restore --filter 'Category=MySQL9' --verbosity normal` | 1 integración aprobada. Inspección: 13 tablas; StartDate/DueDate DATETIME NULL. Incluye intercambio previo, ocho creaciones directas simultáneas en ambas direcciones, una sola conversación directa, separación de conversación del intercambio, 55 mensajes y sus notificaciones, páginas 50+5 sin duplicados, lectura parcial que deja 5 pendientes, lectura completa, respuesta y 404 para el tercero en consulta/envío/lectura. |
+| Preparación de esa instancia | Se usó una copia de `Start-PortableDemo.ps1` en el área de trabajo: raíz de proyecto explícita, sin enumeración global de puertos (denegada por el entorno), y ejecución del test ya compilado sin restore. El test conserva su guardia de directorio temporal desechable y base inicialmente vacía. El servidor se detuvo al finalizar. Docker/Testcontainers sigue sin ejecutarse en este equipo. |
+| Compilación Android normal | El código compartido del chat compiló. El build completo encontró un fallo preexistente de Windows al lanzar `protoc-3.25.1-windows-x86_64.exe` (DLL 623) para `LogApi.proto`, sin consumidores en fuentes Android. No se cambiaron versiones ni protecciones del sistema. |
+| AVD Pixel_10_Pro_XL | No arrancó: no hay acceso a aceleración de hardware desde este entorno. `ChatUiTest` contiene escenarios de envío correcto y fallido; su ejecución en dispositivo, comparación visual y ensayo de dos cuentas con el APK siguen pendientes. iOS no compilado en Windows. |
+
+La aceptación completa en dispositivo permanece pendiente. Los resultados siguientes, si existen, corresponden al cierre de la compilación Kotlin y al empaquetado de comprobación.
+
+
+**Cierre de compilación Kotlin y empaquetado de comprobación.** Tras corregir el uso de recursos del icono de envío (se reutiliza `SendIcon` del proyecto con etiqueta accesible ES/EN) y mostrar carga desde el inicio de la consulta de configuración, se repitieron las comprobaciones sobre las fuentes finales. Resultado: **24 pruebas host aprobadas, 0 fallos** (incluye 5 de `ChatViewModelTest` y 1 de `ChatRepositoryTest`), APK debug y APK de pruebas instrumentadas compilados. Las pruebas de interfaz están compiladas, pero no ejecutadas en dispositivo.
+
+Comando final ejecutado en una sola instancia de Gradle (JAVA_HOME = JBR de Android Studio):
+
+```powershell
+.\gradlew.bat :shared:testAndroidHostTest :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest --init-script C:\Users\brend\Documents\Codex\2026-12-06\est\work\skip-unused-proto.gradle --no-daemon --max-workers=1 '-Pkotlin.compiler.execution.strategy=in-process' '-Pkotlin.incremental=false' '-Dorg.gradle.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8' --no-configuration-cache --console=plain
+```
+
+El init script de verificación, externo al repositorio, deshabilita **únicamente** `androidApp:generateDebugProto` para el archivo preexistente y no utilizado `LogApi.proto`. Las versiones y los scripts Gradle del proyecto permanecen intactos. El APK generado es de comprobación y no acredita que el build normal de protobuf funcione en este Windows. Una exclusión con `-x` no bastó por la relación del proveedor de salidas con Kotlin; se utilizó `enabled = false` en el init script. Se detuvieron las compilaciones simultáneas y se desactivó la caché incremental para evitar interferencias locales. La ejecución final produjo `BUILD SUCCESSFUL`.
+
+Verificaciones que permanecen pendientes: `ChatUiTest` en dispositivo/AVD funcional, comparación visual Light/Dark y ES/EN con el frame 09, recorrido de dos cuentas desde el APK con reinicio, build Android normal con `protoc` operativo e iOS en un equipo compatible. Las pruebas backend con MySQL sí realizaron lectura y escritura reales y volvieron a consultar mediante solicitudes JWT independientes.
+
+
+## Pestaña Chats y demo Docker — 7 de diciembre de 2026
+
+Solicitud del usuario: posponer Firebase, usar el seed MySQL con las cuentas demo y dar a Chats una pestaña principal. Inspeccionados adjunto SQL, catálogo actual, Compose, DemoUsers, navegación y las siete barras existentes. El catálogo actual ya contiene seis consolas, 19 juegos y las claves de imagen solicitadas; se conserva sin sobrescribirlo. El suplemento adjunto no es un seed completo ni crea usuarios.
+
+Implementado: pestaña Chats (ID 5) entre Intercambios y Perfil conservando los IDs 0–4, navegación desde todas las pantallas con barra, barra propia del listado de conversaciones y acción Nuevo chat sin propuesta. Se conservan los accesos desde juego/intercambio. Icono Canvas compatible con Android y tres textos ES/EN. Añadido Start-DockerDemo.ps1 para contraseñas ocultas, Compose MySQL 9, importación idempotente del catálogo y seed de cuentas, comprobación de datos y arranque de API local. No se borra ningún volumen ni se cambian contraseñas de cuentas existentes.
+
+Estado inicial del motor: Docker instalado; `docker info` y `docker desktop status` no encontraron el motor Linux. `docker desktop start --detach` anunció el inicio, pero las consultas posteriores no encontraron el motor. Se pidió al usuario abrir Docker Desktop. La ejecución real del seed en Docker queda pendiente de verificación; no se acredita con la prueba MySQL portátil previa.
+
+
+**Verificación de pestaña y preparación Docker:** `Start-DockerDemo.ps1` pasó el parser de PowerShell (0 errores). `docker compose -p playswap-chat-config-check -f backend/compose.yaml config --quiet`, con claves efímeras en variables de proceso, finalizó correctamente sin imprimir secretos. El usuario confirmó Docker iniciado, pero `docker info` y `docker ps` devolvieron permiso denegado en el canal local `dockerDesktopLinuxEngine`. La herramienta de permisos no pudo representar ese canal. Por tanto no se creó ni se cargó un contenedor desde el agente; se entregó al usuario el comando exacto del lanzador para ejecutar en su consola y elegir sus claves. La consulta posterior a Swagger local no encontró todavía una API disponible. La confirmación de carga/arranque de esa demo sigue pendiente del usuario.
+
+**Android:** `:shared:testAndroidHostTest :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest` terminó `BUILD SUCCESSFUL` (7m 1s), con 24 pruebas host, 0 fallos y 0 errores. Se usaron los mismos parámetros de compilación y el init script externo de la verificación anterior para omitir solo el generador protobuf no utilizado, además de un único worker y compilación sin caché incremental. Las pruebas instrumentadas están compiladas, pero no ejecutadas. Los 138 nombres de recursos ES/EN coinciden. Los IDs de las cinco pestañas previas se conservan; Chats es 5. Tras el build solo se quitaron espacios al final de líneas sin cambiar tokens del código. No se repitió la suite backend porque no se cambió su implementación.
+
+**Comprobación posterior con el usuario, 7 de diciembre de 2026:** el usuario inició Docker y la demo. Se obtuvo HTTP 200 del Swagger local, con las rutas de conversaciones y mensajes presentes. Una solicitud de login con una cuenta de comprobación inexistente devolvió 401 tras consultar la tabla User, confirmando la conexión API–MySQL sin usar las contraseñas del usuario. En el teléfono físico se configuró el puente USB mediante ADB reverse para el puerto 5080. El usuario confirmó primero el inicio de sesión y después que el chat funciona, antes de solicitar publicar la rama adrian/chats. Esta es evidencia manual del usuario, no una ejecución de ChatUiTest ni una verificación de Firebase. El acceso directo del agente al motor Docker continuó denegado; no se atribuye al agente la carga del contenedor. La revisión visual exhaustiva de ambos idiomas/temas y las pruebas instrumentadas siguen pendientes.

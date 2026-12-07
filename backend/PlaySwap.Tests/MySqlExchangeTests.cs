@@ -111,12 +111,90 @@ public class MySqlExchangeTests
         using var acceptedRead = await proposer.PostAsync($"/notifications/{accepted.Id}/read", null);
         Assert.Equal(HttpStatusCode.NoContent, acceptedRead.StatusCode);
         Assert.True(Assert.Single(await Inbox(proposer)).IsRead);
+        await VerifyChat(options, fresh, host, proposer, receiver, active.Id);
+    }
+
+    private static async Task VerifyChat(DbContextOptions<SwapDb> options, SwapDb db, ApiTests.Host host,
+        HttpClient proposer, HttpClient receiver, uint exchangeId)
+    {
+        var linked = Assert.Single((await proposer.GetFromJsonAsync<Page<ConversationDto>>($"/conversations?exchangeId={exchangeId}"))!.Items);
+        Assert.Equal(exchangeId, linked.ExchangeId);
+        // Independent contexts exercise the actual database locks, in both pair directions.
+        var ids = await Task.WhenAll(Enumerable.Range(0, 8).Select(async i => {
+            await using var context = new SwapDb(options);
+            var item = await new ChatService(context).Direct(i % 2 == 0 ? 1u : 2u, i % 2 == 0 ? 2u : 1u);
+            return item.Id;
+        }));
+        var id = Assert.Single(ids.Distinct());
+        Assert.NotEqual(linked.Id, id);
+        Assert.Equal(1, await db.Set<Conversation>().CountAsync(c => c.ExchangeId == null));
+        using var reopened = await receiver.PostAsJsonAsync("/conversations/direct", new DirectConversationRequest(1));
+        Assert.Equal(id, (await reopened.Content.ReadFromJsonAsync<ConversationDto>())!.Id);
+        using var self = await proposer.PostAsJsonAsync("/conversations/direct", new DirectConversationRequest(1));
+        Assert.Equal(HttpStatusCode.BadRequest, self.StatusCode);
+        using var missing = await proposer.PostAsJsonAsync("/conversations/direct", new DirectConversationRequest(999));
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        using var empty = await proposer.PostAsJsonAsync($"/conversations/{id}/messages", new SendMessageRequest("  "));
+        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+        using var longMessage = await proposer.PostAsJsonAsync($"/conversations/{id}/messages", new SendMessageRequest(new string('x', 4001)));
+        Assert.Equal(HttpStatusCode.BadRequest, longMessage.StatusCode);
+        var sent = new List<MessageDto>();
+        for (var i = 0; i < 55; i++)
+        {
+            using var response = await proposer.PostAsJsonAsync($"/conversations/{id}/messages", new SendMessageRequest($" message {i} "));
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            sent.Add((await response.Content.ReadFromJsonAsync<MessageDto>())!);
+        }
+        Assert.Equal("message 0", sent[0].Content);
+        Assert.True(sent[0].IsMine);
+        Assert.Equal(DateTimeKind.Utc, sent[0].SentAt.Kind);
+        Assert.Equal(55, (await receiver.GetFromJsonAsync<ConversationDto>($"/conversations/{id}"))!.UnreadCount);
+        Assert.Equal(55, (await Inbox(receiver)).Count(n => n.Type == "NewMessage"));
+        var page = (await receiver.GetFromJsonAsync<MessagePage>($"/conversations/{id}/messages?limit=50"))!;
+        Assert.Equal(50, page.Items.Count);
+        Assert.True(page.HasMore);
+        Assert.All(page.Items, m => Assert.False(m.IsMine));
+        var older = (await receiver.GetFromJsonAsync<MessagePage>($"/conversations/{id}/messages?limit=50&beforeMessageId={page.Items.Last().Id}"))!;
+        Assert.Equal(5, older.Items.Count);
+        Assert.False(older.HasMore);
+        Assert.Empty(page.Items.Select(m => m.Id).Intersect(older.Items.Select(m => m.Id)));
+        using var partialRead = await receiver.PostAsJsonAsync($"/conversations/{id}/read", new ReadConversationRequest(sent[49].Id));
+        Assert.Equal(HttpStatusCode.NoContent, partialRead.StatusCode);
+        Assert.Equal(5, (await receiver.GetFromJsonAsync<ConversationDto>($"/conversations/{id}"))!.UnreadCount);
+        using var ownRead = await proposer.PostAsJsonAsync($"/conversations/{id}/read", new ReadConversationRequest(sent.Last().Id));
+        Assert.False((await proposer.GetFromJsonAsync<MessagePage>($"/conversations/{id}/messages"))!.Items[0].IsRead);
+        using var finalRead = await receiver.PostAsJsonAsync($"/conversations/{id}/read", new ReadConversationRequest(sent.Last().Id));
+        Assert.Equal(0, (await receiver.GetFromJsonAsync<ConversationDto>($"/conversations/{id}"))!.UnreadCount);
+        Assert.All((await Inbox(receiver)).Where(n => n.Type == "NewMessage"), n => Assert.True(n.IsRead));
+        using var reply = await receiver.PostAsJsonAsync($"/conversations/{id}/messages", new SendMessageRequest("reply"));
+        Assert.Equal(HttpStatusCode.Created, reply.StatusCode);
+        Assert.Equal(1, (await proposer.GetFromJsonAsync<ConversationDto>($"/conversations/{id}"))!.UnreadCount);
+        using var invalidCursor = await receiver.GetAsync($"/conversations/{id}/messages?limit=51");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidCursor.StatusCode);
+        using var invalidPage = await receiver.GetAsync("/conversations?page=0");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidPage.StatusCode);
+        // A real, authenticated third user must not read, send, or mark read.
+        db.Add(new User { Id = 3, Username = "outsider", Name = "C", Lastname = "C", Email = "c@example.test", PasswordHash = "unused", IsActive = true });
+        await db.SaveChangesAsync();
+        using var outsider = host.CreateClient();
+        await Login(outsider, db, 3);
+        Assert.Empty((await outsider.GetFromJsonAsync<Page<ConversationDto>>("/conversations"))!.Items);
+        using var deniedGet = await outsider.GetAsync($"/conversations/{id}");
+        using var deniedMessages = await outsider.GetAsync($"/conversations/{id}/messages");
+        using var deniedSend = await outsider.PostAsJsonAsync($"/conversations/{id}/messages", new SendMessageRequest("forbidden"));
+        using var deniedRead = await outsider.PostAsJsonAsync($"/conversations/{id}/read", new ReadConversationRequest(sent.Last().Id));
+        foreach (var response in new[] { deniedGet, deniedMessages, deniedSend, deniedRead }) Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     private static async Task<IReadOnlyList<NotificationDto>> Inbox(HttpClient client)
     {
-        var page = await client.GetFromJsonAsync<Page<NotificationDto>>("/notifications");
-        return Assert.IsType<Page<NotificationDto>>(page).Items;
+        var items = new List<NotificationDto>();
+        for (var number = 1; ; number++)
+        {
+            var page = Assert.IsType<Page<NotificationDto>>(await client.GetFromJsonAsync<Page<NotificationDto>>($"/notifications?page={number}&pageSize=50"));
+            items.AddRange(page.Items);
+            if (items.Count >= page.TotalCount || page.Items.Count == 0) return items;
+        }
     }
 
     private static async Task Login(HttpClient client, SwapDb db, uint id)

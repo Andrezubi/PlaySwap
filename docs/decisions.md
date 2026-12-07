@@ -200,3 +200,8 @@ registration behind the interface.
 
 Compiled-in defaults are used when Firebase is unavailable. The backend independently enforces any limit that
 matters (e.g. maximum duration, maximum search radius).
+
+
+## 8. Solicitud del usuario — 7 de diciembre de 2026
+
+Se autoriza agregar **Chats** a la barra principal, entre Intercambios y Perfil, con acceso propio al listado de conversaciones. Se conserva el acceso contextual desde juegos/intercambios. Los identificadores de navegación existentes 0–4 permanecen estables; Chats usa 5. Se pospone Firebase por instrucción expresa del usuario; esta prueba usa la API y MySQL de desarrollo con Docker. El catálogo adjunto por el usuario ya está incluido en `backend/seed/catalog.sql` como upsert reutilizable; no se aplican sus INSERT sin protección sobre una base existente.

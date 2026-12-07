@@ -8,7 +8,7 @@ import ucb.playswap.core.network.apiCall
 import ucb.playswap.feature.notification.domain.*
 
 @Serializable
-private data class NotificationDto(val id: Long, val type: String, val isRead: Boolean)
+private data class NotificationDto(val id: Long, val type: String, val isRead: Boolean, val referenceId: Long? = null)
 
 @Serializable
 private data class NotificationPageDto(val items: List<NotificationDto>, val totalCount: Int)
@@ -16,7 +16,7 @@ private data class NotificationPageDto(val items: List<NotificationDto>, val tot
 class RestNotifications(private val client: HttpClient) : NotificationRepository {
     override suspend fun page(number: Int): NotificationPage = apiCall {
         val page = client.get("notifications") { parameter("page", number) }.body<NotificationPageDto>()
-        NotificationPage(page.items.map { NotificationItem(it.id, it.type, it.isRead) }, page.totalCount)
+        NotificationPage(page.items.map { NotificationItem(it.id, it.type, it.isRead, it.referenceId) }, page.totalCount)
     }
 
     override suspend fun markRead(id: Long) {

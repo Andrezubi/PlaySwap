@@ -164,10 +164,13 @@ fun RequestSentScreen(
 @Composable
 fun ExchangesListScreen(
     onBack: () -> Unit,
+    onConversations: () -> Unit = {},
+    onExchangeChat: (Long) -> Unit = {},
     onNavigateToHome: () -> Unit,
     onNavigateToSearch: () -> Unit,
     onNavigateToMyGames: () -> Unit,
-    onNavigateToProfile: () -> Unit
+    onNavigateToProfile: () -> Unit,
+    onNavigateToChats: () -> Unit = {}
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     val tabs = listOf("pending", "active", "history")
@@ -180,6 +183,7 @@ fun ExchangesListScreen(
             Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding().padding(20.dp)) {
                 Text(stringResource(Res.string.list_title), style = ExchangeHeading, color = MaterialTheme.colorScheme.onBackground)
                 Text(stringResource(Res.string.list_sub), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = onConversations) { Text(stringResource(Res.string.conversations)) }
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(modifier = Modifier.fillMaxWidth()) {
                     TabItem(stringResource(Res.string.pending), selectedTab == 0) { if (!state.busy) selectedTab = 0 }
@@ -197,6 +201,8 @@ fun ExchangesListScreen(
                         1 -> onNavigateToSearch()
                         2 -> onNavigateToMyGames()
                         4 -> onNavigateToProfile()
+
+                        5 -> onNavigateToChats()
                     }
                 }
             )
@@ -232,6 +238,7 @@ fun ExchangesListScreen(
                         row.remainingDays(Clock.System.now())?.let { days ->
                             Text(if (days < 0) stringResource(Res.string.overdue) else stringResource(Res.string.remaining, days))
                         }
+                        TextButton(onClick = { onExchangeChat(row.id) }) { Text(stringResource(Res.string.chat)) }
                         if (row.canAccept) Button(onClick = { vm.accept(row.id) }, enabled = !state.busy) {
                             Text(stringResource(Res.string.accept))
                         }

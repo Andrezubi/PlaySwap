@@ -27,3 +27,19 @@ JSON en camelCase. Los identificadores son enteros positivos sin signo. Fechas I
 La propuesta debe incluir al menos una copia disponible de cada participante y ninguna repetida. El receptor debe ser distinto del proponente. Si hay dos fechas, la duración está entre cero y 90 días inclusive. Solo el receptor puede aceptar una propuesta pendiente. Un conflicto de reserva revierte toda la transacción. Los terceros reciben 404.
 
 Errores Problem Details con status y title. 400 para validación, 401 para autenticación, 403 para rol de participante incorrecto, 404 para recursos inexistentes o ajenos, 409 para disponibilidad o estado y 429 para exceso de intentos.
+
+
+## Conversaciones
+
+Todas requieren JWT. El remitente se obtiene de `sub`. Solo los dos participantes pueden consultar o modificar una conversación; terceros reciben 404.
+
+| Método y ruta | Entrada | Respuesta |
+|---|---|---|
+| GET /conversations | page?, pageSize?, exchangeId? | 200 página, ID descendente, de ConversationDto |
+| GET /conversations/{id} | ID | 200 ConversationDto |
+| POST /conversations/direct | {userId} | 200 ConversationDto; encuentra o crea la conversación directa del par, bloqueando ambas filas User en orden ascendente dentro de una transacción; no duplica ante solicitudes concurrentes |
+| GET /conversations/{id}/messages | beforeMessageId? positivo, limit? (20 predeterminado, 1–50) | 200 {items: MessageDto[], hasMore}; IDs descendentes, cursor exclusivo |
+| POST /conversations/{id}/messages | {content} | 201 MessageDto; texto recortado, 1–4000 caracteres UTF-16; mensaje y notificación NewMessage del destinatario se guardan atómicamente |
+| POST /conversations/{id}/read | {throughMessageId} | 204; marca mensajes entrantes hasta el último ID efectivamente cargado. No marca mensajes propios ni llegadas posteriores. También marca las notificaciones NewMessage de esta conversación si no quedan mensajes entrantes sin leer |
+
+ConversationDto: `{id, counterpartId, counterpartName, exchangeId?, unreadCount}`. MessageDto: `{id, conversationId, senderUserId, content, sentAt, isRead, isMine}`. `sentAt` UTC ISO 8601. No hay presencia, adjuntos ni agenda. Conversaciones directas distintas de las vinculadas a intercambios. Autoconversación/ID cero/texto vacío o demasiado largo/paginación inválida → 400; usuario destinatario inexistente o inactivo → 404. Sondeos REST con intervalo Remote Config validado (3–60 segundos; defecto 5), solo mientras la pantalla está visible. Android recorre páginas nuevas hasta alcanzar un ID conocido para no perder ráfagas de más de 50 mensajes.
